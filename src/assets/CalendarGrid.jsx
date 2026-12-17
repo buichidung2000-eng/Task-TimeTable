@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
-import { getTodayStr, parseLocalDate, isUrgentExamTask, findHolidayLabelForDate } from "../utils/dateUtils";
+import { getTodayStr, parseLocalDate, isUrgentExamTask } from "../utils/dateUtils";
 
-export default function CalendarGrid({ selectedDate, onSelectDate, tasks, holidays = [] }) {
+export default function CalendarGrid({ selectedDate, onSelectDate, tasks }) {
   const todayStr = getTodayStr();
   const [currentMonth, setCurrentMonth] = useState(() => {
     const base = parseLocalDate(selectedDate);
@@ -92,33 +92,23 @@ export default function CalendarGrid({ selectedDate, onSelectDate, tasks, holida
           const isSelected = dateStr === selectedDate;
           const isToday = dateStr === todayStr;
           const info = dayStatsMap[dateStr];
-          const holidayLabel = findHolidayLabelForDate(dateStr, holidays);
-
           return (
             <button
               key={dateStr}
               type="button"
-              title={holidayLabel ? `Ngày nghỉ: ${holidayLabel}` : undefined}
-              className={`day-cell ${isSelected ? "selected" : ""} ${isToday ? "today" : ""} ${
-                holidayLabel ? "holiday-day" : ""
-              }`}
+              className={`day-cell ${isSelected ? "selected" : ""} ${isToday ? "today" : ""}`}
               onClick={() => onSelectDate(dateStr)}
               aria-label={`Ngày ${day}/${month + 1}/${year}${
-                holidayLabel ? `, ngày nghỉ: ${holidayLabel}` : ""
-              }${info ? `, có ${info.count} mục` : ""}`}
+                info ? `, có ${info.count} mục` : ""
+              }`}
             >
               <span>{day}</span>
-              {(info || holidayLabel) && (
+              {info && (
                 <div className="day-cell-indicators">
-                  {holidayLabel && <small className="holiday-mini-tag" aria-hidden="true">🏖</small>}
-                  {info && (
-                    <>
-                      <span
-                        className={`dot-indicator ${info.hasUrgentExam ? "exam-dot" : ""}`}
-                      />
-                      {info.count > 1 && <small className="day-count-mini">{info.count}</small>}
-                    </>
-                  )}
+                  <span
+                    className={`dot-indicator ${info.hasUrgentExam ? "exam-dot" : ""}`}
+                  />
+                  {info.count > 1 && <small className="day-count-mini">{info.count}</small>}
                 </div>
               )}
             </button>

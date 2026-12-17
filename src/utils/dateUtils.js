@@ -11,7 +11,6 @@ export const STORAGE_KEYS = {
   focusSessions: "csbu103_focus_sessions",
   focusMuted: "csbu103_focus_muted",
   dismissedNotice: "csbu103_dismissed_notice",
-  holidays: "csbu103_holiday_ranges",
   taskFormOpen: "csbu103_task_form_open",
 };
 
@@ -303,83 +302,7 @@ export function addDaysYMD(dateStr, days) {
   return toLocalYMD(d);
 }
 
-// Normalize & inspect saved holiday / break ranges ({ id, label, startDate, endDate, enabled })
-export function normalizeHolidays(list) {
-  if (!Array.isArray(list)) return [];
-  return list
-    .filter(
-      (item) =>
-        item &&
-        typeof item.startDate === "string" &&
-        item.startDate.length === 10
-    )
-    .map((item, idx) => {
-      const start = item.startDate;
-      const end =
-        typeof item.endDate === "string" &&
-        item.endDate.length === 10 &&
-        item.endDate >= start
-          ? item.endDate
-          : start;
-      return {
-        id: item.id || `hol_${start}_${end}_${idx}`,
-        label: String(item.label || "Ngày nghỉ").trim() || "Ngày nghỉ",
-        startDate: start,
-        endDate: end,
-        enabled: item.enabled !== false,
-      };
-    });
-}
-
-// Return label(s) of enabled holiday ranges covering dateStr, or "" if none
-export function findHolidayLabelForDate(dateStr, holidays = []) {
-  if (!dateStr || !Array.isArray(holidays) || holidays.length === 0) return "";
-  const labels = [];
-  for (const h of holidays) {
-    if (!h || h.enabled === false) continue;
-    const end = h.endDate && h.endDate >= h.startDate ? h.endDate : h.startDate;
-    if (dateStr >= h.startDate && dateStr <= end) {
-      const lbl = h.label || "Ngày nghỉ";
-      if (!labels.includes(lbl)) labels.push(lbl);
-    }
-  }
-  return labels.join(", ");
-}
-
-export function formatHolidayRange(h) {
-  if (!h) return "";
-  return !h.endDate || h.endDate === h.startDate
-    ? h.startDate
-    : `${h.startDate} → ${h.endDate}`;
-}
-
-// Fixed solar Vietnamese public holidays (computed for the next upcoming year relative to referenceDateStr)
-export function getSolarHolidayPresets(referenceDateStr) {
-  const ref = referenceDateStr || getTodayStr();
-  const baseYear = parseLocalDate(ref).getFullYear();
-  const specs = [
-    { key: "new-year", shortLabel: "01/01", label: "Tết Dương lịch", sMD: "01-01", eMD: "01-01" },
-    { key: "april-may", shortLabel: "30/04–01/05", label: "Lễ 30/04 – 01/05", sMD: "04-30", eMD: "05-01" },
-    { key: "national-day", shortLabel: "02/09", label: "Quốc khánh 02/09", sMD: "09-02", eMD: "09-02" },
-  ];
-
-  return specs.map((spec) => {
-    const startThis = `${baseYear}-${spec.sMD}`;
-    const endThis = `${baseYear}-${spec.eMD}`;
-    const yr = endThis >= ref ? baseYear : baseYear + 1;
-    return {
-      key: `${spec.key}-${yr}`,
-      buttonLabel: `${spec.shortLabel} (${yr})`,
-      label: spec.label,
-      startDate: `${yr}-${spec.sMD}`,
-      endDate: `${yr}-${spec.eMD}`,
-      // keep reference handy
-      _unused: startThis,
-    };
-  }).map(({ _unused, ...rest }) => rest);
-}
-
-// Generate all concrete YYYY-MM-DD lesson dates for a recurring schedule (with optional holiday skipping)
+// Generate all concrete YYYY-MM-DD lesson dates for a recurring schedule
 export function generateRecurringDates(startDateStr, options = {}) {
   const {
     mode = "none",
@@ -387,20 +310,11 @@ export function generateRecurringDates(startDateStr, options = {}) {
     count = 15,
     untilDate = "",
     daysOfWeek = [],
-    skipHolidays = false,
-    holidays = [],
-    extendOnSkip = true,
   } = options;
 
   if (!startDateStr || mode === "none") {
-    return { dates: startDateStr ? [startDateStr] : [], skipped: [], capped: false };
+    return { dates: startDateStr ? [startDateStr] : [], capped: false };
   }
-
-  const activeHolidays = skipHolidays
-    ? normalizeHolidays(holidays).filter((h) => h.enabled)
-    : [];
-  const checkHoliday = (ymd) =>
-    activeHolidays.length > 0 ? findHolidayLabelForDate(ymd, activeHolidays) : "";
 
   const startObj = parseLocalDate(startDateStr);
   const startTimeMs = new Date(
@@ -411,18 +325,17 @@ export function generateRecurringDates(startDateStr, options = {}) {
 
   let endTimeMs = null;
   if (endType === "until") {
-    if (!untilDate) return { dates: [startDateStr], skipped: [], capped: false };
+    if (!untilDate) return { dates: [startDateStr], capped: false };
     const endObj = parseLocalDate(untilDate);
     endTimeMs = new Date(
       endObj.getFullYear(),
       endObj.getMonth(),
       endObj.getDate()
     ).getTime();
-    if (endTimeMs < startTimeMs) return { dates: [startDateStr], skipped: [], capped: false };
+    if (endTimeMs < startTimeMs) return { dates: [startDateStr], capped: false };
   }
 
   const dates = [];
-  const skipped = [];
   let capped = false;
 
   if (mode === "daily") {
@@ -431,29 +344,20 @@ export function generateRecurringDates(startDateStr, options = {}) {
         ? Math.min(Math.max(1, Number(count) || 1), MAX_RECURRENCE_OCCURRENCES)
         : MAX_RECURRENCE_OCCURRENCES;
 
-    const maxScanDays = endType === "count" && !extendOnSkip ? maxCount : 730;
-    for (let i = 0; i < maxScanDays; i++) {
+    for (let i = 0; i < maxCount; i++) {
       const d = new Date(startObj.getFullYear(), startObj.getMonth(), startObj.getDate() + i);
       if (endType === "until" && d.getTime() > endTimeMs) break;
-      if (endType === "count" && extendOnSkip && dates.length >= maxCount) break;
       if (dates.length >= MAX_RECURRENCE_OCCURRENCES) {
         capped = true;
         break;
       }
-
-      const ymd = toLocalYMD(d);
-      const holidayLabel = checkHoliday(ymd);
-      if (holidayLabel) {
-        skipped.push({ date: ymd, label: holidayLabel });
-        continue;
-      }
-      dates.push(ymd);
+      dates.push(toLocalYMD(d));
     }
 
     if (endType === "count" && Number(count) > MAX_RECURRENCE_OCCURRENCES) {
       capped = true;
     }
-    return { dates, skipped, capped };
+    return { dates, capped };
   }
 
   // Weekly / Biweekly (supports selecting multiple weekdays, e.g. T2 & T4)
@@ -473,11 +377,9 @@ export function generateRecurringDates(startDateStr, options = {}) {
       : 200;
 
   let matchedCycles = 0;
-  let scannedCycles = 0;
 
   for (let w = 0; w < 200; w++) {
     let addedInCycle = false;
-    let sawAnyInRange = false;
     let passedEnd = false;
 
     for (const dayIdx of sortedDays) {
@@ -498,29 +400,18 @@ export function generateRecurringDates(startDateStr, options = {}) {
         break;
       }
 
-      sawAnyInRange = true;
-      const ymd = toLocalYMD(d);
-      const holidayLabel = checkHoliday(ymd);
-      if (holidayLabel) {
-        skipped.push({ date: ymd, label: holidayLabel });
-        continue;
-      }
-
-      dates.push(ymd);
+      dates.push(toLocalYMD(d));
       addedInCycle = true;
     }
 
-    if (sawAnyInRange) scannedCycles += 1;
     if (addedInCycle) matchedCycles += 1;
     if (passedEnd) break;
-    if (endType === "count") {
-      if (extendOnSkip ? matchedCycles >= targetWeeks : scannedCycles >= targetWeeks) {
-        break;
-      }
+    if (endType === "count" && matchedCycles >= targetWeeks) {
+      break;
     }
   }
 
-  return { dates, skipped, capped };
+  return { dates, capped };
 }
 
 // Create unique concrete task instances sharing a seriesId when dates.length > 1

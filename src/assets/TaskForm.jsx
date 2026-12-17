@@ -22,10 +22,6 @@ export default function TaskForm({
   editingTask,
   onUpdateTask,
   onCancelEdit,
-  holidays = [],
-  onAddHoliday,
-  onToggleHoliday,
-  onRemoveHoliday,
 }) {
   // Collapse by default for a cleaner Monthly View; remember user preference across reloads
   const [isExpanded, setIsExpanded] = useState(() =>
@@ -42,14 +38,12 @@ export default function TaskForm({
   const [editScope, setEditScope] = useState("single");
   const [formError, setFormError] = useState("");
 
-  // Recurrence & holiday-skip state (for creating new lessons across a semester)
+  // Recurrence state (for creating new lessons across a semester)
   const [repeatMode, setRepeatMode] = useState("none");
   const [repeatEndType, setRepeatEndType] = useState("count");
   const [repeatCount, setRepeatCount] = useState(15);
   const [repeatUntil, setRepeatUntil] = useState(() => addDaysYMD(selectedDate, 14 * 7));
   const [repeatDays, setRepeatDays] = useState(() => [getMondayIndex(selectedDate)]);
-  const [skipHolidays, setSkipHolidays] = useState(true);
-  const [extendOnSkip, setExtendOnSkip] = useState(true);
 
   const isOpen = Boolean(editingTask) || isExpanded;
   const hasDraft = !editingTask && (title.trim().length > 0 || repeatMode !== "none");
@@ -98,7 +92,7 @@ export default function TaskForm({
 
   const recurrencePreview = useMemo(() => {
     if (editingTask || repeatMode === "none") {
-      return { dates: [selectedDate], skipped: [], capped: false };
+      return { dates: [selectedDate], capped: false };
     }
     return generateRecurringDates(selectedDate, {
       mode: repeatMode,
@@ -106,22 +100,8 @@ export default function TaskForm({
       count: repeatCount,
       untilDate: repeatUntil,
       daysOfWeek: repeatDays,
-      skipHolidays,
-      holidays,
-      extendOnSkip,
     });
-  }, [
-    editingTask,
-    selectedDate,
-    repeatMode,
-    repeatEndType,
-    repeatCount,
-    repeatUntil,
-    repeatDays,
-    skipHolidays,
-    holidays,
-    extendOnSkip,
-  ]);
+  }, [editingTask, selectedDate, repeatMode, repeatEndType, repeatCount, repeatUntil, repeatDays]);
 
   const singleConflicts = useMemo(() => {
     if (!isOpen || (!editingTask && repeatMode !== "none")) return [];
@@ -167,12 +147,7 @@ export default function TaskForm({
       setFormError("Giờ kết thúc phải sau giờ bắt đầu.");
       return;
     }
-    if (!editingTask && repeatMode !== "none" && recurrencePreview.dates.length === 0) {
-      setFormError(
-        "Tất cả các buổi đều rơi vào ngày nghỉ đã chọn. Hãy bỏ bớt ngày nghỉ hoặc đổi khoảng lặp."
-      );
-      return;
-    }
+
 
     const isExam = category === "Lịch thi";
     const payload = {
@@ -188,27 +163,19 @@ export default function TaskForm({
     if (editingTask) {
       onUpdateTask(editingTask.id, payload, editScope);
       onCancelEdit();
-    } else if (
-      repeatMode !== "none" &&
-      (recurrencePreview.dates.length > 1 || recurrencePreview.skipped.length > 0)
-    ) {
+    } else if (repeatMode !== "none" && recurrencePreview.dates.length > 1) {
       const items = expandRecurringTasks(payload, recurrencePreview.dates, {
         mode: repeatMode,
         endType: repeatEndType,
         count: Number(repeatCount) || 15,
         daysOfWeek: repeatDays,
-        skippedCount: recurrencePreview.skipped.length,
       });
-      const skipSuffix =
-        recurrencePreview.skipped.length > 0
-          ? ` · bỏ qua ${recurrencePreview.skipped.length} buổi nghỉ`
-          : "";
       if (onAddTasks) {
         onAddTasks(
           items,
           `🔁 Đã tạo ${items.length} buổi "${payload.title}" (${recurrencePreview.dates[0]} → ${
             recurrencePreview.dates[recurrencePreview.dates.length - 1]
-          }${skipSuffix})`
+          })`
         );
       } else {
         items.forEach((item) => onAddTask(item));
@@ -337,16 +304,7 @@ export default function TaskForm({
               onChangeUntil={setRepeatUntil}
               repeatDays={repeatDays}
               onToggleDay={handleToggleDay}
-              skipHolidays={skipHolidays}
-              onToggleSkipHolidays={setSkipHolidays}
-              extendOnSkip={extendOnSkip}
-              onToggleExtendOnSkip={setExtendOnSkip}
-              holidays={holidays}
-              onAddHoliday={onAddHoliday}
-              onToggleHoliday={onToggleHoliday}
-              onRemoveHoliday={onRemoveHoliday}
               previewDates={recurrencePreview.dates}
-              skippedDates={recurrencePreview.skipped}
               capped={recurrencePreview.capped}
             />
           ) : (

@@ -16,7 +16,6 @@ import {
   buildDayGridCells,
   findConflictingTasks,
   findSeriesConflicts,
-  findHolidayLabelForDate,
   getCurrentPeriodNum,
   getTaskPeriodSpan,
   generateRecurringDates,
@@ -34,15 +33,11 @@ export default function WeeklyTimetable({
   onDeleteTask,
   onStartFocusTask,
   nowDate,
-  holidays = [],
-  onAddHoliday,
-  onToggleHoliday,
-  onRemoveHoliday,
 }) {
   const todayStr = getTodayStr();
   const [weekStart, setWeekStart] = useState(() => getMondayOfWeek(selectedDate));
 
-  // Modal state handles both Quick-Add (with recurrence & holiday skip) and Edit (with series scope)
+  // Modal state handles both Quick-Add (with recurrence) and Edit (with series scope)
   const [modalSlot, setModalSlot] = useState(null);
   const [editingTaskId, setEditingTaskId] = useState(null);
   const [editingSeriesId, setEditingSeriesId] = useState(null);
@@ -55,14 +50,12 @@ export default function WeeklyTimetable({
   const [notifyDaysBefore, setNotifyDaysBefore] = useState(3);
   const [formError, setFormError] = useState("");
 
-  // Recurrence & holiday-skip state for creating a semester schedule
+  // Recurrence state for creating a semester schedule
   const [repeatMode, setRepeatMode] = useState("none");
   const [repeatEndType, setRepeatEndType] = useState("count");
   const [repeatCount, setRepeatCount] = useState(15);
   const [repeatUntil, setRepeatUntil] = useState(() => addDaysYMD(todayStr, 14 * 7));
   const [repeatDays, setRepeatDays] = useState(() => [getMondayIndex(todayStr)]);
-  const [skipHolidays, setSkipHolidays] = useState(true);
-  const [extendOnSkip, setExtendOnSkip] = useState(true);
 
   // Sync displayed week whenever selectedDate jumps externally (e.g., clicking Urgent Exam chip)
   useEffect(() => {
@@ -93,10 +86,9 @@ export default function WeeklyTimetable({
         ymd,
         fullDate: toFullDMY(d),
         shortDate: toShortDM(d),
-        holidayLabel: findHolidayLabelForDate(ymd, holidays),
       };
     });
-  }, [weekStart, holidays]);
+  }, [weekStart]);
 
   const isCurrentWeekVisible = weekDays.some((d) => d.ymd === todayStr);
   const activePeriodNum = isCurrentWeekVisible ? getCurrentPeriodNum(nowDate) : null;
@@ -117,7 +109,7 @@ export default function WeeklyTimetable({
 
   const recurrencePreview = useMemo(() => {
     if (!modalSlot || editingTaskId !== null || repeatMode === "none") {
-      return { dates: [date], skipped: [], capped: false };
+      return { dates: [date], capped: false };
     }
     return generateRecurringDates(date, {
       mode: repeatMode,
@@ -125,23 +117,8 @@ export default function WeeklyTimetable({
       count: repeatCount,
       untilDate: repeatUntil,
       daysOfWeek: repeatDays,
-      skipHolidays,
-      holidays,
-      extendOnSkip,
     });
-  }, [
-    modalSlot,
-    editingTaskId,
-    date,
-    repeatMode,
-    repeatEndType,
-    repeatCount,
-    repeatUntil,
-    repeatDays,
-    skipHolidays,
-    holidays,
-    extendOnSkip,
-  ]);
+  }, [modalSlot, editingTaskId, date, repeatMode, repeatEndType, repeatCount, repeatUntil, repeatDays]);
 
   const conflicts = useMemo(() => {
     if (!modalSlot || (editingTaskId === null && repeatMode !== "none")) return [];
@@ -211,8 +188,6 @@ export default function WeeklyTimetable({
     setRepeatCount(15);
     setRepeatUntil(addDaysYMD(dayObj.ymd, 14 * 7));
     setRepeatDays([getMondayIndex(dayObj.ymd)]);
-    setSkipHolidays(true);
-    setExtendOnSkip(true);
     setFormError("");
     setModalSlot({
       heading: "➕ Thêm lịch học / công việc",
@@ -271,27 +246,19 @@ export default function WeeklyTimetable({
 
     if (editingTaskId !== null) {
       onUpdateTask(editingTaskId, payload, editScope);
-    } else if (
-      repeatMode !== "none" &&
-      (recurrencePreview.dates.length > 1 || recurrencePreview.skipped.length > 0)
-    ) {
+    } else if (repeatMode !== "none" && recurrencePreview.dates.length > 1) {
       const items = expandRecurringTasks(payload, recurrencePreview.dates, {
         mode: repeatMode,
         endType: repeatEndType,
         count: Number(repeatCount) || 15,
         daysOfWeek: repeatDays,
-        skippedCount: recurrencePreview.skipped.length,
       });
-      const skipSuffix =
-        recurrencePreview.skipped.length > 0
-          ? ` · bỏ qua ${recurrencePreview.skipped.length} buổi nghỉ`
-          : "";
       if (onAddTasks) {
         onAddTasks(
           items,
           `🔁 Đã tạo ${items.length} buổi "${payload.title}" (${recurrencePreview.dates[0]} → ${
             recurrencePreview.dates[recurrencePreview.dates.length - 1]
-          }${skipSuffix})`
+          })`
         );
       } else {
         items.forEach((item) => onAddTask(item));
@@ -335,19 +302,11 @@ export default function WeeklyTimetable({
                   <th
                     key={day.ymd}
                     onClick={() => onSelectDate(day.ymd)}
-                    title={day.holidayLabel ? `Ngày nghỉ: ${day.holidayLabel}` : undefined}
                     className={`day-col-header ${isToday ? "today-col" : ""} ${
                       isSelected ? "selected-col" : ""
-                    } ${day.holidayLabel ? "holiday-col" : ""}`}
+                    }`}
                   >
-                    <div className="day-col-name">
-                      {day.label}
-                      {day.holidayLabel && (
-                        <span className="col-holiday-flag" aria-label={`Ngày nghỉ: ${day.holidayLabel}`}>
-                          {" "}🏖️
-                        </span>
-                      )}
-                    </div>
+                    <div className="day-col-name">{day.label}</div>
                     <div className="day-col-date">{day.fullDate}</div>
                   </th>
                 );
@@ -379,14 +338,10 @@ export default function WeeklyTimetable({
                         key={`${day.ymd}-p${period.num}`}
                         rowSpan={cellInfo.rowSpan}
                         className={`slot-cell ${isToday ? "today-col" : ""} ${
-                          day.holidayLabel ? "holiday-col-cell" : ""
-                        } ${hasBlock ? "has-block" : ""}`}
+                          hasBlock ? "has-block" : ""
+                        }`}
                         onClick={() => openAddModal(day, period)}
-                        title={
-                          day.holidayLabel
-                            ? `Ngày nghỉ: ${day.holidayLabel} — click để thêm lịch nếu học bù`
-                            : `Click để thêm lịch vào ${day.label} - Tiết ${period.num} (${period.start})`
-                        }
+                        title={`Click để thêm lịch vào ${day.label} - Tiết ${period.num} (${period.start})`}
                       >
                         <div className="slot-cell-inner">
                           {hasOverlap && (
@@ -560,16 +515,7 @@ export default function WeeklyTimetable({
                   onChangeUntil={setRepeatUntil}
                   repeatDays={repeatDays}
                   onToggleDay={handleToggleDay}
-                  skipHolidays={skipHolidays}
-                  onToggleSkipHolidays={setSkipHolidays}
-                  extendOnSkip={extendOnSkip}
-                  onToggleExtendOnSkip={setExtendOnSkip}
-                  holidays={holidays}
-                  onAddHoliday={onAddHoliday}
-                  onToggleHoliday={onToggleHoliday}
-                  onRemoveHoliday={onRemoveHoliday}
                   previewDates={recurrencePreview.dates}
-                  skippedDates={recurrencePreview.skipped}
                   capped={recurrencePreview.capped}
                 />
               ) : (

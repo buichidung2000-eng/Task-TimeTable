@@ -15,8 +15,6 @@ import {
   getDaysUntilDate,
   isUrgentExamTask,
   getNextOrOngoingTask,
-  normalizeHolidays,
-  formatHolidayRange,
 } from "./utils/dateUtils";
 import "./App.css";
 
@@ -62,10 +60,6 @@ export default function App() {
   const toastTimerRef = useRef(null);
 
   const [tasks, setTasks] = useState(() => readStorageJSON(STORAGE_KEYS.tasks, DEFAULT_TASKS));
-  const [holidays, setHolidays] = useState(() =>
-    normalizeHolidays(readStorageJSON(STORAGE_KEYS.holidays, []))
-  );
-
   // Refresh live clock every 30s so active period & Next Class countdown stay accurate
   useEffect(() => {
     const timer = setInterval(() => setNowDate(new Date()), 30000);
@@ -76,10 +70,6 @@ export default function App() {
   useEffect(() => {
     writeStorageJSON(STORAGE_KEYS.tasks, tasks);
   }, [tasks]);
-
-  useEffect(() => {
-    writeStorageJSON(STORAGE_KEYS.holidays, holidays);
-  }, [holidays]);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -223,63 +213,6 @@ export default function App() {
       // Ignore sessionStorage restrictions
     }
   }, []);
-
-  const handleAddHoliday = useCallback(
-    ({ label, startDate, endDate }) => {
-      const cleanStart = String(startDate || "").trim();
-      const cleanEnd = endDate && endDate >= cleanStart ? String(endDate).trim() : cleanStart;
-      if (!cleanStart) return;
-      const cleanLabel = String(label || "Ngày nghỉ").trim() || "Ngày nghỉ";
-
-      const duplicate = holidays.some(
-        (h) => h.startDate === cleanStart && h.endDate === cleanEnd
-      );
-      if (duplicate) {
-        showToast(`ℹ️ Khoảng nghỉ ${formatHolidayRange({ startDate: cleanStart, endDate: cleanEnd })} đã có sẵn.`);
-        return;
-      }
-
-      const created = {
-        id: `hol_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
-        label: cleanLabel,
-        startDate: cleanStart,
-        endDate: cleanEnd,
-        enabled: true,
-      };
-      setHolidays((prev) =>
-        [...prev, created].sort((a, b) => a.startDate.localeCompare(b.startDate))
-      );
-      showToast(`🏖️ Đã thêm ngày nghỉ: ${created.label} (${formatHolidayRange(created)})`);
-    },
-    [holidays, showToast]
-  );
-
-  const handleToggleHoliday = useCallback((id) => {
-    setHolidays((prev) =>
-      prev.map((h) => (h.id === id ? { ...h, enabled: h.enabled === false } : h))
-    );
-  }, []);
-
-  const handleRemoveHoliday = useCallback(
-    (id) => {
-      const target = holidays.find((h) => h.id === id);
-      if (!target) return;
-      setHolidays((prev) => prev.filter((h) => h.id !== id));
-      showToast(`Đã xóa ngày nghỉ "${target.label}"`, {
-        actionLabel: "Hoàn tác",
-        onAction: () => {
-          setHolidays((prev) =>
-            prev.some((h) => h.id === target.id)
-              ? prev
-              : [...prev, target].sort((a, b) => a.startDate.localeCompare(b.startDate))
-          );
-          setToast(null);
-        },
-        duration: 5000,
-      });
-    },
-    [holidays, showToast]
-  );
 
   const handleAddTask = useCallback(
     (newTask) => {
@@ -619,10 +552,6 @@ export default function App() {
           onDeleteTask={handleDeleteTask}
           onStartFocusTask={handleStartFocusTask}
           nowDate={nowDate}
-          holidays={holidays}
-          onAddHoliday={handleAddHoliday}
-          onToggleHoliday={handleToggleHoliday}
-          onRemoveHoliday={handleRemoveHoliday}
         />
       ) : (
         <main className="main-layout">
@@ -630,8 +559,7 @@ export default function App() {
             selectedDate={selectedDate}
             onSelectDate={setSelectedDate}
             tasks={tasks}
-            holidays={holidays}
-          />
+            />
 
           <aside className="card">
             <TaskForm
@@ -642,11 +570,7 @@ export default function App() {
               editingTask={editingTask}
               onUpdateTask={handleUpdateTask}
               onCancelEdit={() => setEditingTask(null)}
-              holidays={holidays}
-              onAddHoliday={handleAddHoliday}
-              onToggleHoliday={handleToggleHoliday}
-              onRemoveHoliday={handleRemoveHoliday}
-            />
+                            />
             <TaskList
               tasks={tasksForSelectedDate}
               onToggleTask={handleToggleTask}
