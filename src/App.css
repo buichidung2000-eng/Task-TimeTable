@@ -1,0 +1,1578 @@
+:root, [data-theme="light"] {
+  --on-primary: #ffffff;
+  --bg-page: #f4f6f9;
+  --bg-card: #ffffff;
+  --text-main: #1e293b;
+  --text-muted: #64748b;
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --border: #e2e8f0;
+  --table-border: #94a3b8; /* Màu viền bảng đậm hơn cho Light theme */
+  --danger: #ef4444;
+  --success: #10b981;
+  --warning: #f59e0b;
+}
+
+[data-theme="dark"] {
+  --on-primary: #0f172a;
+  --bg-page: #0f172a;
+  --bg-card: #1e293b;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+  --primary: #3b82f6;
+  --primary-hover: #60a5fa;
+  --border: #334155;
+  --table-border: #64748b; /* Màu viền bảng sáng/đậm hơn cho Dark theme */
+}
+
+[data-theme="ocean"] {
+  --on-primary: #0f172a;
+  --bg-page: #ecfeff;
+  --bg-card: #ffffff;
+  --text-main: #164e63;
+  --text-muted: #0e7490;
+  --primary: #0891b2;
+  --primary-hover: #06b6d4;
+  --border: #cffafe;
+  --table-border: #67e8f9;
+}
+
+[data-theme="forest"] {
+  --on-primary: #0f172a;
+  --bg-page: #f0fdf4;
+  --bg-card: #ffffff;
+  --text-main: #14532d;
+  --text-muted: #15803d;
+  --primary: #16a34a;
+  --primary-hover: #22c55e;
+  --border: #dcfce7;
+  --table-border: #86efac;
+}
+
+[data-theme="sunset"] {
+  --on-primary: #0f172a;
+  --bg-page: #fff7ed;
+  --bg-card: #ffffff;
+  --text-main: #7c2d12;
+  --text-muted: #c2410c;
+  --primary: #ea580c;
+  --primary-hover: #f97316;
+  --border: #ffedd5;
+  --table-border: #fdba74;
+}
+
+[data-theme="high-contrast"] {
+  --on-primary: #000000;
+  --bg-page: #000000;
+  --bg-card: #000000;
+  --text-main: #ffffff;
+  --text-muted: #ffff00;
+  --primary: #ffff00;
+  --primary-hover: #00ffff;
+  --border: #ffffff;
+  --table-border: #ffffff;
+  --danger: #ff6b6b;
+  --success: #00ff66;
+  --warning: #ffff00;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: system-ui, -apple-system, sans-serif;
+  background-color: var(--bg-page);
+  color: var(--text-main);
+  transition: background-color 0.25s, color 0.25s;
+  h1, h2, h3, .header h1, .weekly-title-group h2 {
+  color: var(--text-main);
+}
+}
+
+.app-container {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  background: var(--bg-card);
+  padding: 16px 24px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  margin-bottom: 20px;
+}
+
+.header-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.weather-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--bg-page);
+  border: 1px solid var(--border);
+  padding: 8px 14px;
+  border-radius: 99px;
+  font-size: 0.9rem;
+}
+
+.weather-city-input {
+  border: none;
+  background: transparent;
+  color: var(--text-main);
+  font-weight: 600;
+  width: 115px;
+  padding: 2px 4px;
+  border-bottom: 1px dashed var(--text-muted);
+  border-radius: 0;
+}
+
+.weather-city-input:focus {
+  outline: none;
+  border-bottom-color: var(--primary);
+}
+
+.theme-selector {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg-page);
+  padding: 6px 10px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+}
+
+.theme-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  cursor: pointer;
+  border: 2px solid transparent;
+  padding: 0;
+  transition: transform 0.15s;
+}
+
+.theme-dot:hover, .theme-dot.active {
+  transform: scale(1.15);
+}
+
+.theme-dot.active {
+  border-color: var(--text-main);
+}
+
+.main-layout {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 20px;
+}
+
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.calendar-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+  text-align: center;
+}
+
+.weekday-label {
+  font-weight: 600;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  padding-bottom: 8px;
+}
+
+.day-cell {
+  aspect-ratio: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  background: transparent;
+  color: var(--text-main);
+  position: relative;
+}
+
+.day-cell:hover {
+  border-color: var(--primary);
+}
+
+.day-cell.selected {
+  background-color: var(--primary);
+  color: var(--on-primary);
+  font-weight: bold;
+}
+
+.day-cell.empty {
+  border: none;
+  cursor: default;
+}
+
+.dot-indicator {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--warning);
+  margin-top: 4px;
+}
+
+.day-cell.selected .dot-indicator {
+  background-color: #ffffff;
+}
+
+.task-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.form-row {
+  display: flex;
+  gap: 10px;
+}
+
+input, select, button, textarea {
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-page);
+  color: var(--text-main);
+  font-size: 0.92rem;
+  font-family: inherit;
+}
+
+input[type="text"] {
+  flex: 1;
+}
+
+.btn-primary {
+  background-color: var(--primary);
+  color: var(--on-primary);
+  border: none;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.btn-primary:hover {
+  background-color: var(--primary-hover);
+}
+
+.btn-outline {
+  background: var(--bg-page);
+  border: 1px solid var(--primary);
+  color: var(--primary);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.btn-outline:hover {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.filter-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filter-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.filter-btn {
+  cursor: pointer;
+  padding: 6px 12px;
+  font-size: 0.85rem;
+}
+
+.filter-btn.active {
+  background-color: var(--primary);
+  color: white;
+  border-color: var(--primary);
+}
+
+.task-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 10px;
+}
+
+.task-item.completed .task-title {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+.badge {
+  font-size: 0.75rem;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: var(--border);
+  margin-left: 8px;
+}
+
+.btn-delete {
+  background: transparent;
+  color: var(--danger);
+  border: 1px solid var(--danger);
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+  padding: 16px;
+}
+
+.modal-box {
+  background: var(--bg-card);
+  color: var(--text-main);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  max-width: 620px;
+  width: 100%;
+  padding: 24px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2);
+}
+
+.modal-box textarea {
+  width: 100%;
+  min-height: 140px;
+  margin: 12px 0;
+  resize: vertical;
+  font-family: monospace;
+  font-size: 0.85rem;
+}
+
+.import-tabs {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+@media (max-width: 820px) {
+  .main-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* --- Weekly Period Timetable View --- */
+.view-switcher {
+  display: flex;
+  gap: 4px;
+  background: var(--bg-page);
+  padding: 4px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+}
+
+.weekly-card {
+  padding: 16px;
+}
+
+.weekly-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.weekly-title-group {
+  text-align: center;
+}
+
+.weekly-title-group h2 {
+  font-size: 1.15rem;
+}
+
+.btn-this-week {
+  background: transparent;
+  border: none;
+  color: var(--primary);
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+
+.btn-this-week:hover {
+  text-decoration: underline;
+}
+
+.btn-week-nav {
+  background: var(--bg-page);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.btn-week-nav:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.timetable-scroll {
+  overflow-x: auto;
+}
+
+.timetable-table {
+  width: 100%;
+  min-width: 820px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  border: 2px solid var(--table-border); /* Viền bao ngoài bảng dày 2px */
+}
+
+.timetable-table th,
+.timetable-table td {
+  border: 1.5px solid var(--table-border); /* Đường kẻ giữa các ô và các tiết đậm hơn */
+  vertical-align: top;
+}
+
+.timetable-table thead th {
+  border-bottom: 2px solid var(--table-border);
+}
+
+/* Làm đậm thêm đường kẻ phải của cột Tiết */
+.period-col-header,
+.period-cell {
+  border-right: 2px solid var(--table-border) !important;
+}
+
+.period-col-header {
+  width: 82px;
+  padding: 12px 6px;
+  background: var(--bg-page);
+  color: var(--text-muted);
+  font-weight: 600;
+  text-align: center;
+}
+
+.day-col-header {
+  padding: 10px 6px;
+  background: var(--bg-page);
+  text-align: center;
+  cursor: pointer;
+}
+
+.day-col-name {
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+
+.day-col-date {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+/* Highlight Today's Column like the UIT Portal */
+.day-col-header.today-col {
+  background-color: color-mix(in srgb, var(--primary) 15%, var(--bg-card));
+  color: var(--primary);
+}
+
+.day-col-header.today-col .day-col-date {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.slot-cell.today-col {
+  background-color: color-mix(in srgb, var(--primary) 6%, transparent);
+}
+
+.period-cell {
+  padding: 10px 6px;
+  text-align: center;
+  background: var(--bg-card);
+  vertical-align: middle !important;
+}
+
+.period-cell strong {
+  display: block;
+  font-size: 0.9rem;
+}
+
+.period-cell span {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.slot-cell {
+  height: 68px;
+  padding: 4px;
+  cursor: pointer;
+  position: relative;
+  transition: background-color 0.15s;
+}
+
+.slot-cell-inner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 58px;
+  gap: 4px;
+}
+
+.slot-cell:hover {
+  background-color: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+
+/* "+ Thêm" is a real button now: hidden visually until hover/focus, but still
+   reachable by keyboard and screen readers (display:none removed it from tab order). */
+.slot-add-hint {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 0.75rem;
+  color: var(--primary);
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.slot-cell:hover .slot-add-hint,
+.slot-cell:focus-within .slot-add-hint,
+.slot-add-hint:focus-visible {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip: auto;
+  display: block;
+  margin: 4px auto 0;
+  padding: 2px 6px;
+}
+
+.offgrid-box {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+}
+
+.offgrid-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.offgrid-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.9rem;
+}
+
+.offgrid-list li.done span {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.slot-event {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 8px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  border-left: 4px solid var(--primary);
+  background: color-mix(in srgb, var(--primary) 15%, var(--bg-card));
+}
+
+.slot-event.cat-project {
+  border-left-color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 16%, var(--bg-card));
+}
+
+.slot-event.cat-personal {
+  border-left-color: var(--success);
+  background: color-mix(in srgb, var(--success) 16%, var(--bg-card));
+}
+
+.slot-event.done .slot-event-title {
+  text-decoration: line-through;
+  opacity: 0.65;
+}
+
+.slot-event-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.slot-event-title {
+  flex: 1;
+  font-weight: 600;
+  white-space: normal;
+  word-break: break-word;
+  line-height: 1.3;
+}
+
+.slot-event-time {
+  display: block;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.slot-del-btn {
+  background: transparent;
+  border: none;
+  color: var(--danger);
+  padding: 0 3px;
+  cursor: pointer;
+  font-weight: bold;
+  font-size: 0.9rem;
+}
+
+/* --- Screenshot OCR Import Modal --- */
+.screenshot-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 2px dashed var(--primary);
+  background: color-mix(in srgb, var(--primary) 6%, var(--bg-page));
+  border-radius: 10px;
+  padding: 20px;
+  margin: 14px 0;
+  cursor: pointer;
+  text-align: center;
+  transition: background-color 0.2s;
+}
+
+.screenshot-dropzone:hover {
+  background: color-mix(in srgb, var(--primary) 12%, var(--bg-page));
+}
+
+.ocr-progress-track {
+  width: 100%;
+  height: 8px;
+  background: var(--border);
+  border-radius: 99px;
+  overflow: hidden;
+  margin-top: 6px;
+}
+
+.ocr-progress-fill {
+  height: 100%;
+  background: var(--primary);
+  transition: width 0.2s ease;
+}
+
+.ocr-edit-row {
+  display: grid;
+  grid-template-columns: 1fr 105px 105px 105px auto;
+  gap: 6px;
+  margin-bottom: 8px;
+  align-items: center;
+}
+
+.ocr-raw-box {
+  background: var(--bg-page);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  margin-top: 6px;
+  white-space: pre-wrap;
+  max-height: 120px;
+  overflow-y: auto;
+  font-family: monospace;
+}
+
+@media (max-width: 680px) {
+  .ocr-edit-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* High-Contrast Theme (WCAG AAA 7:1+ contrast ratios) */
+[data-theme="high-contrast"] {
+  --bg-page: #000000;
+  --bg-card: #000000;
+  --text-main: #ffffff;
+  --text-muted: #ffff00;
+  --primary: #ffff00;
+  --primary-hover: #00ffff;
+  --border: #ffffff;
+  --danger: #ff6b6b;
+  --success: #00ff66;
+  --warning: #ffff00;
+}
+
+/* Fix button text contrast when primary background is bright yellow */
+[data-theme="high-contrast"] .btn-primary,
+[data-theme="high-contrast"] .filter-btn.active,
+[data-theme="high-contrast"] .day-cell.selected {
+  color: #000000;
+  font-weight: 800;
+}
+
+[data-theme="high-contrast"] .slot-event {
+  background: #111111;
+  border: 2px solid #ffff00;
+  border-left-width: 6px;
+}
+
+/* Base Font Size Scaling (scales all rem-based typography smoothly) */
+html[data-font-size="normal"] {
+  font-size: 16px;
+}
+
+html[data-font-size="large"] {
+  font-size: 18px;
+}
+
+html[data-font-size="xlarge"] {
+  font-size: 20px;
+}
+
+/* Dyslexia-Friendly / Readable Typography Mode */
+html[data-readable-font="true"] body,
+html[data-readable-font="true"] input,
+html[data-readable-font="true"] select,
+html[data-readable-font="true"] button,
+html[data-readable-font="true"] textarea {
+  font-family: "Atkinson Hyperlegible", "Lexend", Verdana, Tahoma, sans-serif;
+  letter-spacing: 0.04em;
+  word-spacing: 0.12em;
+  line-height: 1.65;
+}
+
+html[data-readable-font="true"] .slot-event-title {
+  line-height: 1.45;
+  letter-spacing: 0.03em;
+}
+
+/* Strong keyboard focus rings across all themes */
+:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Accessibility Toolbar Pill */
+.a11y-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg-page);
+  padding: 5px 10px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+}
+
+.a11y-btn {
+  padding: 4px 9px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  border-radius: 99px;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-main);
+}
+
+.a11y-btn:hover {
+  border-color: var(--primary);
+}
+
+.a11y-btn.active {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+[data-theme="high-contrast"] .a11y-btn.active {
+  color: #000000;
+}
+
+/* --- Settings Dropdown & Nested Theme Selector --- */
+.settings-wrapper {
+  position: relative;
+}
+
+.settings-trigger-btn.active {
+  background-color: var(--primary);
+  color: var(--on-primary);
+}
+
+[data-theme="high-contrast"] .settings-trigger-btn.active {
+  color: #000000;
+}
+
+.settings-popover {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 295px;
+  background: var(--bg-card);
+  color: var(--text-main);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+  box-shadow: 0 16px 32px -8px rgba(0, 0, 0, 0.22);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settings-section {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.settings-action-item {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--bg-page);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+  padding: 9px 12px;
+  border-radius: 9px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.settings-action-item:hover {
+  border-color: var(--primary);
+}
+
+.settings-a11y-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg-page);
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+}
+
+.settings-size-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.theme-dot-mini {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  display: inline-block;
+  border: 1px solid var(--border);
+}
+
+.settings-theme-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.settings-theme-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: var(--bg-page);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.settings-theme-option:hover {
+  border-color: var(--primary);
+}
+
+.settings-theme-option.active {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 14%, var(--bg-card));
+}
+
+@media (max-width: 520px) {
+  .settings-popover {
+    right: auto;
+    left: 0;
+    width: 275px;
+  }
+}
+
+/* --- Student Focus Mode & Sliding Cat Mascot --- */
+.focus-launcher {
+  position: fixed;
+  bottom: 22px;
+  left: 22px;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* Cat with glasses tucked behind button, slides up when clicked */
+.focus-cat-mascot {
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+  margin-bottom: -14px;
+  transform: translateY(36px) scale(0.75);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s ease;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.3));
+}
+
+.focus-launcher.open .focus-cat-mascot {
+  transform: translateY(0) scale(1);
+  opacity: 1;
+}
+
+/* High-contrast pill button contrasting the active theme */
+.focus-fab-btn {
+  position: relative;
+  z-index: 2;
+  background-color: var(--text-main);
+  color: var(--bg-card);
+  border: 2px solid var(--primary);
+  border-radius: 999px;
+  padding: 10px 18px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+  transition: transform 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.focus-fab-btn:hover {
+  transform: translateY(-2px) scale(1.03);
+  background-color: var(--primary);
+  color: var(--on-primary);
+}
+
+[data-theme="high-contrast"] .focus-fab-btn {
+  background-color: #ffff00;
+  color: #000000;
+  border-color: #ffffff;
+}
+
+/* Smooth Slide-In Fullscreen Overlay */
+.focus-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  transform: translateY(100%);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
+}
+
+.focus-overlay.active {
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.focus-bg-slide {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  opacity: 0;
+  transform: scale(1.04);
+  transition: opacity 1.5s ease-in-out, transform 10s linear;
+}
+
+.focus-bg-slide.visible {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.focus-backdrop-tint {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.52);
+  backdrop-filter: blur(4px);
+}
+
+.focus-center-card {
+  position: relative;
+  z-index: 2;
+  background: rgba(15, 23, 42, 0.78);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 20px;
+  padding: 36px 42px;
+  max-width: 520px;
+  width: 100%;
+  text-align: center;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+}
+
+.focus-badge {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  margin-bottom: 14px;
+}
+
+.focus-timer-display {
+  font-size: 4.5rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  margin-bottom: 22px;
+}
+
+.focus-timer-controls {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.focus-ctrl-btn {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 10px;
+  padding: 9px 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.focus-ctrl-btn:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.focus-ctrl-btn.primary {
+  background: #3b82f6;
+  border-color: #3b82f6;
+}
+
+.focus-ctrl-btn.primary:hover {
+  background: #2563eb;
+}
+
+.focus-current-task {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.focus-current-task small {
+  color: #cbd5e1;
+}
+
+/* --- Adjustable Focus Timer Controls --- */
+.focus-timer-adjust-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.focus-timer-adjust-row .focus-timer-display {
+  margin-bottom: 0;
+}
+
+.focus-step-btn {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  padding: 8px 13px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.focus-step-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.focus-step-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.focus-preset-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 20px;
+}
+
+.focus-preset-chip {
+  background: rgba(255, 255, 255, 0.1);
+  color: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.focus-preset-chip:hover,
+.focus-preset-chip.active {
+  background: #3b82f6;
+  border-color: #3b82f6;
+  color: #ffffff;
+}
+
+.focus-custom-input-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 4px;
+}
+
+.focus-minute-input {
+  width: 62px;
+  padding: 5px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(15, 23, 42, 0.65);
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.focus-minute-input:focus {
+  outline: 2px solid #3b82f6;
+}
+
+/* --- Zen Running Mode (Only Timer Visible) --- */
+.focus-overlay.zen-running {
+  cursor: pointer;
+}
+
+.focus-overlay.zen-running .focus-backdrop-tint {
+  background: rgba(15, 23, 42, 0.34);
+  backdrop-filter: blur(1px);
+}
+
+.focus-zen-timer-only {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+}
+
+.focus-timer-display.zen {
+  font-size: clamp(5rem, 15vw, 9.5rem);
+  color: #ffffff;
+  margin-bottom: 0;
+  text-shadow: 0 8px 32px rgba(0, 0, 0, 0.65);
+  letter-spacing: 0.03em;
+}
+
+
+/* --- Expanded Weather Forecast Popover --- */
+.weather-wrapper {
+  position: relative;
+}
+
+.weather-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--bg-page);
+  color: var(--text-main);
+  border: 1px solid var(--border);
+  padding: 7px 13px;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.weather-pill:hover,
+.weather-pill.active {
+  border-color: var(--primary);
+}
+
+.weather-pill-city {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.weather-pill-rain {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.weather-pill-caret {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.weather-popover {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  width: 365px;
+  max-width: calc(100vw - 32px);
+  background: var(--bg-card);
+  color: var(--text-main);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+  box-shadow: 0 18px 36px -10px rgba(0, 0, 0, 0.25);
+  z-index: 65;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.weather-search-row {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.weather-search-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  font-size: 0.84rem;
+}
+
+.weather-icon-btn {
+  padding: 6px 9px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.weather-error {
+  color: var(--danger);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.weather-updating-note {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.weather-hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.weather-location {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.weather-hero-temp {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 2rem;
+  line-height: 1.15;
+  margin: 2px 0;
+}
+
+.weather-condition {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.weather-updated {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.weather-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.weather-metric-box {
+  background: var(--bg-page);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 7px 6px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.weather-metric-box small {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.weather-metric-box strong {
+  font-size: 0.88rem;
+}
+
+.weather-tip-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  background: color-mix(in srgb, var(--primary) 12%, var(--bg-page));
+  border-left: 4px solid var(--primary);
+}
+
+.weather-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  background: var(--bg-page);
+  padding: 3px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+}
+
+.weather-tab-btn {
+  padding: 5px 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  border: none;
+  background: transparent;
+  color: var(--text-main);
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.weather-tab-btn.active {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+[data-theme="high-contrast"] .weather-tab-btn.active {
+  color: #000000;
+}
+
+.weather-hourly-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.weather-hour-card {
+  min-width: 60px;
+  background: var(--bg-page);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 7px 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.82rem;
+}
+
+.weather-hour-card small {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.weather-hour-icon {
+  font-size: 1.15rem;
+}
+
+.weather-rain-mini {
+  font-size: 0.68rem;
+  color: var(--primary);
+  font-weight: 600;
+  min-height: 14px;
+}
+
+.weather-daily-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.weather-daily-row {
+  display: grid;
+  grid-template-columns: 108px 26px 46px 1fr;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+}
+
+.weather-daily-name {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.weather-daily-icon {
+  text-align: center;
+  font-size: 1rem;
+}
+
+.weather-daily-rain {
+  font-size: 0.72rem;
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.weather-range-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.weather-temp-min {
+  color: var(--text-muted);
+  min-width: 24px;
+  text-align: right;
+}
+
+.weather-temp-max {
+  font-weight: 700;
+  min-width: 24px;
+}
+
+.weather-temp-track {
+  position: relative;
+  flex: 1;
+  height: 6px;
+  background: var(--border);
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.weather-temp-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--primary), var(--warning));
+}
+
+[data-theme="high-contrast"] .weather-popover {
+  border: 2px solid #ffff00;
+}
+
+[data-theme="high-contrast"] .weather-temp-fill {
+  background: #ffff00;
+}
