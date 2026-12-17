@@ -1,7 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-
-const CITY_STORAGE_KEY = "csbu103_weather_city";
-const UNIT_STORAGE_KEY = "csbu103_weather_unit";
+import { STORAGE_KEYS, readStorage, writeStorage } from "../utils/dateUtils";
 
 const getWeatherMeta = (code) => {
   if (code === 0) return { icon: "☀️", label: "Trời quang" };
@@ -17,15 +15,11 @@ const getWeatherMeta = (code) => {
   return { icon: "⛈️", label: "Dông bão" };
 };
 
-const formatTemp = (tempC, unit) => {
-  if (unit === "F") return `${Math.round((tempC * 9) / 5 + 32)}°F`;
-  return `${Math.round(tempC)}°C`;
-};
+const formatTemp = (tempC, unit) =>
+  unit === "F" ? `${Math.round((tempC * 9) / 5 + 32)}°F` : `${Math.round(tempC)}°C`;
 
-const formatTempNum = (tempC, unit) => {
-  if (unit === "F") return `${Math.round((tempC * 9) / 5 + 32)}°`;
-  return `${Math.round(tempC)}°`;
-};
+const formatTempNum = (tempC, unit) =>
+  unit === "F" ? `${Math.round((tempC * 9) / 5 + 32)}°` : `${Math.round(tempC)}°`;
 
 const formatDayLabel = (dateStr, idx) => {
   if (idx === 0) return "Hôm nay";
@@ -41,9 +35,11 @@ const getSmartTip = (weather) => {
   const todayUv = daily[0]?.uvMax ?? 0;
 
   if (current.code >= 95) {
-    return { icon: "⛈️", text: "Đang có dông bão — hạn chế di chuyển và đi sớm hơn nếu có tiết học." };
+    return {
+      icon: "⛈️",
+      text: "Đang có dông bão — hạn chế di chuyển và đi sớm hơn nếu có tiết học.",
+    };
   }
-
   const nextRainHour = hourly.slice(0, 6).find((h) => h.rainProb >= 50);
   if (nextRainHour) {
     return {
@@ -51,38 +47,21 @@ const getSmartTip = (weather) => {
       text: `Khả năng mưa ${nextRainHour.rainProb}% lúc ${nextRainHour.hourLabel} — nhớ mang áo mưa/dù khi đi học!`,
     };
   }
-
   if (current.tempC >= 34) {
     return { icon: "🥵", text: "Trời khá nóng — mang theo nước uống và đội nón khi ra ngoài." };
   }
-
   if (todayUv >= 8) {
     return { icon: "🧴", text: `Chỉ số UV cao (${Math.round(todayUv)}) — nên che chắn kỹ giữa trưa.` };
   }
-
   if (current.wind >= 30) {
     return { icon: "💨", text: "Gió khá mạnh — cẩn thận khi đi xe máy qua cầu hoặc đường thoáng." };
   }
-
   return { icon: "✨", text: "Thời tiết thuận lợi cho việc di chuyển và học tập hôm nay." };
 };
 
 export default function WeatherWidget() {
-  const [city, setCity] = useState(() => {
-    try {
-      return localStorage.getItem(CITY_STORAGE_KEY) || "Ho Chi Minh";
-    } catch {
-      return "Ho Chi Minh";
-    }
-  });
-  const [unit, setUnit] = useState(() => {
-    try {
-      return localStorage.getItem(UNIT_STORAGE_KEY) || "C";
-    } catch {
-      return "C";
-    }
-  });
-
+  const [city, setCity] = useState(() => readStorage(STORAGE_KEYS.weatherCity, "Ho Chi Minh"));
+  const [unit, setUnit] = useState(() => readStorage(STORAGE_KEYS.weatherUnit, "C"));
   const [searchInput, setSearchInput] = useState(city);
   const [weather, setWeather] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -90,8 +69,9 @@ export default function WeatherWidget() {
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("hourly");
   const widgetRef = useRef(null);
+  const requestIdRef = useRef(0);
 
-  const loadForecastByCoords = useCallback(async (lat, lon, displayName) => {
+  const loadForecastByCoords = useCallback(async (lat, lon, displayName, reqId) => {
     const forecastUrl =
       `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
       `&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m` +
@@ -102,6 +82,9 @@ export default function WeatherWidget() {
     const res = await fetch(forecastUrl);
     if (!res.ok) throw new Error("Forecast API failed");
     const data = await res.json();
+
+    // Ignore stale responses if the user triggered a newer search
+    if (reqId !== requestIdRef.current) return;
 
     const currentHourPrefix = data.current.time.slice(0, 13);
     const startIdx = Math.max(
@@ -154,6 +137,7 @@ export default function WeatherWidget() {
     async (targetCity) => {
       const cleaned = targetCity.trim();
       if (!cleaned) return;
+      const reqId = ++requestIdRef.current;
       setLoading(true);
       setErrorMsg("");
 
@@ -166,6 +150,8 @@ export default function WeatherWidget() {
         if (!geoRes.ok) throw new Error("Geocoding failed");
         const geoData = await geoRes.json();
 
+        if (reqId !== requestIdRef.current) return;
+
         if (!geoData.results || geoData.results.length === 0) {
           setErrorMsg(`Không tìm thấy thành phố "${cleaned}".`);
           setLoading(false);
@@ -174,31 +160,28 @@ export default function WeatherWidget() {
 
         const { latitude, longitude, name, country } = geoData.results[0];
         const label = country ? `${name}, ${country}` : name;
-        await loadForecastByCoords(latitude, longitude, label);
+        await loadForecastByCoords(latitude, longitude, label, reqId);
 
+        if (reqId !== requestIdRef.current) return;
         setCity(name);
         setSearchInput(name);
-        try {
-          localStorage.setItem(CITY_STORAGE_KEY, name);
-        } catch {
-          // Ignore storage quota errors
-        }
+        writeStorage(STORAGE_KEYS.weatherCity, name);
       } catch {
-        setErrorMsg("Không thể tải dữ liệu thời tiết. Vui lòng thử lại.");
+        if (reqId === requestIdRef.current) {
+          setErrorMsg("Không thể tải dữ liệu thời tiết. Vui lòng thử lại.");
+        }
       } finally {
-        setLoading(false);
+        if (reqId === requestIdRef.current) setLoading(false);
       }
     },
     [loadForecastByCoords]
   );
 
   useEffect(() => {
-    fetchWeatherByCity(city);
-    // Run once on initial mount using the saved or default city
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    const initialCity = readStorage(STORAGE_KEYS.weatherCity, "Ho Chi Minh");
+    fetchWeatherByCity(initialCity);
+  }, [fetchWeatherByCity]);
 
-  // Close popover on outside click or Escape key
   useEffect(() => {
     if (!isOpen) return;
     const handleOutside = (e) => {
@@ -227,6 +210,7 @@ export default function WeatherWidget() {
       setErrorMsg("Trình duyệt không hỗ trợ định vị GPS.");
       return;
     }
+    const reqId = ++requestIdRef.current;
     setLoading(true);
     setErrorMsg("");
     navigator.geolocation.getCurrentPosition(
@@ -235,18 +219,23 @@ export default function WeatherWidget() {
           await loadForecastByCoords(
             pos.coords.latitude,
             pos.coords.longitude,
-            "Vị trí hiện tại"
+            "Vị trí hiện tại",
+            reqId
           );
-          setSearchInput("Vị trí hiện tại");
+          if (reqId === requestIdRef.current) setSearchInput("Vị trí hiện tại");
         } catch {
-          setErrorMsg("Lỗi tải dự báo tại vị trí của bạn.");
+          if (reqId === requestIdRef.current) {
+            setErrorMsg("Lỗi tải dự báo tại vị trí của bạn.");
+          }
         } finally {
-          setLoading(false);
+          if (reqId === requestIdRef.current) setLoading(false);
         }
       },
       () => {
-        setErrorMsg("Bạn đã từ chối quyền vị trí. Hãy nhập tên thành phố.");
-        setLoading(false);
+        if (reqId === requestIdRef.current) {
+          setErrorMsg("Bạn đã từ chối quyền vị trí. Hãy nhập tên thành phố.");
+          setLoading(false);
+        }
       },
       { timeout: 8000 }
     );
@@ -254,11 +243,16 @@ export default function WeatherWidget() {
 
   const handleRefresh = () => {
     if (weather) {
+      const reqId = ++requestIdRef.current;
       setLoading(true);
       setErrorMsg("");
-      loadForecastByCoords(weather.lat, weather.lon, weather.name)
-        .catch(() => setErrorMsg("Không thể làm mới dữ liệu."))
-        .finally(() => setLoading(false));
+      loadForecastByCoords(weather.lat, weather.lon, weather.name, reqId)
+        .catch(() => {
+          if (reqId === requestIdRef.current) setErrorMsg("Không thể làm mới dữ liệu.");
+        })
+        .finally(() => {
+          if (reqId === requestIdRef.current) setLoading(false);
+        });
     } else {
       fetchWeatherByCity(city);
     }
@@ -267,11 +261,7 @@ export default function WeatherWidget() {
   const handleToggleUnit = () => {
     const next = unit === "C" ? "F" : "C";
     setUnit(next);
-    try {
-      localStorage.setItem(UNIT_STORAGE_KEY, next);
-    } catch {
-      // Ignore storage errors
-    }
+    writeStorage(STORAGE_KEYS.weatherUnit, next);
   };
 
   const currentMeta = weather ? getWeatherMeta(weather.current.code) : null;
@@ -292,7 +282,7 @@ export default function WeatherWidget() {
         onClick={() => setIsOpen((prev) => !prev)}
       >
         {loading && !weather ? (
-          <span>⏳ Đang tải thời tiết...</span>
+          <span>⏳ Đang tải...</span>
         ) : weather ? (
           <>
             <span className="weather-pill-icon">{currentMeta.icon}</span>
@@ -316,7 +306,6 @@ export default function WeatherWidget() {
           role="dialog"
           aria-label="Dự báo thời tiết chi tiết"
         >
-          {/* Search & Utility Controls */}
           <form className="weather-search-row" onSubmit={handleSearchSubmit}>
             <input
               type="text"
@@ -358,14 +347,12 @@ export default function WeatherWidget() {
           </form>
 
           {errorMsg && <p className="weather-error">{errorMsg}</p>}
-
           {loading && weather && (
             <div className="weather-updating-note">Đang cập nhật dữ liệu...</div>
           )}
 
           {weather && (
             <>
-              {/* Hero Current Weather Summary */}
               <div className="weather-hero">
                 <div>
                   <div className="weather-location">{weather.name}</div>
@@ -378,12 +365,9 @@ export default function WeatherWidget() {
                     {formatTemp(weather.current.feelsLikeC, unit)}
                   </div>
                 </div>
-                <small className="weather-updated">
-                  Cập nhật {weather.updatedAt}
-                </small>
+                <small className="weather-updated">Cập nhật {weather.updatedAt}</small>
               </div>
 
-              {/* 3 Key Metrics */}
               <div className="weather-metrics-grid">
                 <div className="weather-metric-box">
                   <small>💧 Độ ẩm</small>
@@ -399,7 +383,6 @@ export default function WeatherWidget() {
                 </div>
               </div>
 
-              {/* Smart Commute Tip */}
               {tip && (
                 <div className="weather-tip-banner">
                   <span>{tip.icon}</span>
@@ -407,7 +390,6 @@ export default function WeatherWidget() {
                 </div>
               )}
 
-              {/* Hourly / 7-Day Forecast Tabs */}
               <div className="weather-tabs" role="tablist">
                 <button
                   type="button"
