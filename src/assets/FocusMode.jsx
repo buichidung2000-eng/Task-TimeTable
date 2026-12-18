@@ -1,13 +1,13 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { STORAGE_KEYS, readStorage, writeStorage, formatClock } from "../utils/dateUtils";
 
 // Replace with local images in public/ (e.g., ["/bg1.jpg", "/bg2.jpg"]) anytime
 const FOCUS_BACKGROUNDS = [
-  "https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1920&q=80",
-  "https://images.unsplash.com/photo-1507842217343-583bb7270b66?auto=format&fit=crop&w=1920&q=80",
-  "https://images.unsplash.com/photo-1497215728101-856f4ea42174?auto=format&fit=crop&w=1920&q=80",
-  "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1920&q=80",
-  "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1920&q=80",
+  "https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1600&q=75",
+  "https://images.unsplash.com/photo-1507842217343-583bb7270b66?auto=format&fit=crop&w=1600&q=75",
+  "https://images.unsplash.com/photo-1497215728101-856f4ea42174?auto=format&fit=crop&w=1600&q=75",
+  "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1600&q=75",
+  "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1600&q=75",
 ];
 
 // Smooth vector cat wearing glasses (default themes)
@@ -69,6 +69,8 @@ const playCompletionChime = () => {
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
     const notes = [523.25, 659.25, 783.99];
+    // Release the audio context once the last note has finished (browsers cap open contexts).
+    setTimeout(() => ctx.close().catch(() => {}), 1200);
     notes.forEach((freq, idx) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -95,6 +97,11 @@ export default function FocusMode({
   theme,
 }) {
   const [bgIndex, setBgIndex] = useState(0);
+  // Background photos are only requested after Focus Mode is opened for the first time.
+  const [hasOpened, setHasOpened] = useState(isOpen);
+  if (isOpen && !hasOpened) setHasOpened(true);
+  // Wall-clock end time of the running countdown (see the timer effect below).
+  const endAtRef = useRef(0);
   const [durationMins, setDurationMins] = useState(25);
   const [customMinsInput, setCustomMinsInput] = useState("25");
   const [secondsLeft, setSecondsLeft] = useState(25 * 60);
@@ -123,11 +130,14 @@ export default function FocusMode({
     return () => clearInterval(bgTimer);
   }, [isOpen, pickRandomBackground]);
 
+  // Count against the clock instead of "minus one per tick": browsers throttle timers in
+  // background tabs, which made a tick-counting timer run late. Polling every 250 ms keeps
+  // the display within a fraction of a second, and setState bails out when the value is unchanged.
   useEffect(() => {
     if (!isRunning) return;
     const tick = setInterval(() => {
-      setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
+      setSecondsLeft(Math.max(0, Math.ceil((endAtRef.current - Date.now()) / 1000)));
+    }, 250);
     return () => clearInterval(tick);
   }, [isRunning]);
 
@@ -175,7 +185,9 @@ export default function FocusMode({
   };
 
   const handleStartFocus = () => {
-    if (secondsLeft === 0) setSecondsLeft(durationMins * 60);
+    const startSeconds = secondsLeft === 0 ? durationMins * 60 : secondsLeft;
+    if (secondsLeft === 0) setSecondsLeft(startSeconds);
+    endAtRef.current = Date.now() + startSeconds * 1000;
     pickRandomBackground();
     setIsRunning(true);
   };
@@ -217,18 +229,20 @@ export default function FocusMode({
           isRunning ? "zen-running" : ""
         }`}
         aria-hidden={!isOpen}
+        inert={!isOpen}
         onClick={() => {
           if (isRunning) setIsRunning(false);
         }}
         title={isRunning ? "Nhấn vào màn hình hoặc phím Esc để tạm dừng" : undefined}
       >
-        {FOCUS_BACKGROUNDS.map((url, idx) => (
-          <div
-            key={url}
-            className={`focus-bg-slide ${idx === bgIndex ? "visible" : ""}`}
-            style={{ backgroundImage: `url(${url})` }}
-          />
-        ))}
+        {hasOpened &&
+          FOCUS_BACKGROUNDS.map((url, idx) => (
+            <div
+              key={url}
+              className={`focus-bg-slide ${idx === bgIndex ? "visible" : ""}`}
+              style={{ backgroundImage: `url(${url})` }}
+            />
+          ))}
         <div className="focus-backdrop-tint" />
 
         {isRunning ? (

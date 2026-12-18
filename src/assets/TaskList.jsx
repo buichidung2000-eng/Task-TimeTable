@@ -1,7 +1,7 @@
-import { useState, useMemo } from "react";
+import { memo, useState, useMemo } from "react";
 import { getDaysUntilDate, isUrgentExamTask, toMinutes } from "../utils/dateUtils";
 
-export default function TaskList({
+function TaskList({
   tasks,
   onToggleTask,
   onDeleteTask,
@@ -171,3 +171,5 @@ export default function TaskList({
     </div>
   );
 }
+
+export default memo(TaskList);

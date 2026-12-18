@@ -5,10 +5,11 @@ import TaskForm from "./assets/TaskForm";
 import TaskList from "./assets/TaskList";
 import WeeklyTimetable from "./assets/WeeklyTimetable";
 import FocusMode from "./assets/FocusMode";
+import useHtmlPreference from "./hooks/useHtmlPreference";
+import { THEMES, FONT_OPTIONS, FONT_SIZES, pickValid, loadFontById } from "./utils/preferences";
 import {
   STORAGE_KEYS,
   readStorage,
-  writeStorage,
   readStorageJSON,
   writeStorageJSON,
   getTodayStr,
@@ -39,14 +40,19 @@ function readDismissedNotice() {
 }
 
 export default function App() {
-  const [theme, setTheme] = useState(() => readStorage(STORAGE_KEYS.theme, "light"));
+  // Saved preferences are validated so a stale or hand-edited value can never break the UI.
+  const [theme, setTheme] = useState(() =>
+    pickValid(readStorage(STORAGE_KEYS.theme, "light"), THEMES, "light")
+  );
   const [fontFamily, setFontFamily] = useState(() =>
-    readStorage(STORAGE_KEYS.fontFamily, "system")
+    pickValid(readStorage(STORAGE_KEYS.fontFamily, "system"), FONT_OPTIONS, "system")
   );
   const [readableFont, setReadableFont] = useState(
     () => readStorage(STORAGE_KEYS.readableFont, "false") === "true"
   );
-  const [fontSize, setFontSize] = useState(() => readStorage(STORAGE_KEYS.fontSize, "normal"));
+  const [fontSize, setFontSize] = useState(() =>
+    pickValid(readStorage(STORAGE_KEYS.fontSize, "normal"), FONT_SIZES, "normal")
+  );
 
   const [viewMode, setViewMode] = useState("weekly");
   const [selectedDate, setSelectedDate] = useState(getTodayStr);
@@ -71,25 +77,17 @@ export default function App() {
     writeStorageJSON(STORAGE_KEYS.tasks, tasks);
   }, [tasks]);
 
-  useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
-    writeStorage(STORAGE_KEYS.theme, theme);
-  }, [theme]);
+  useHtmlPreference("data-theme", theme, STORAGE_KEYS.theme);
+  useHtmlPreference("data-font", fontFamily, STORAGE_KEYS.fontFamily);
+  useHtmlPreference("data-readable-font", String(readableFont), STORAGE_KEYS.readableFont);
+  useHtmlPreference("data-font-size", fontSize, STORAGE_KEYS.fontSize);
 
+  // Download only the web fonts the current settings actually use.
   useEffect(() => {
-    document.documentElement.setAttribute("data-font", fontFamily);
-    writeStorage(STORAGE_KEYS.fontFamily, fontFamily);
-  }, [fontFamily]);
-
-  useEffect(() => {
-    document.documentElement.setAttribute("data-readable-font", String(readableFont));
-    writeStorage(STORAGE_KEYS.readableFont, String(readableFont));
-  }, [readableFont]);
-
-  useEffect(() => {
-    document.documentElement.setAttribute("data-font-size", fontSize);
-    writeStorage(STORAGE_KEYS.fontSize, fontSize);
-  }, [fontSize]);
+    loadFontById(fontFamily);
+    if (theme === "pixel") loadFontById("pixel");
+    if (readableFont) loadFontById("lexend");
+  }, [fontFamily, theme, readableFont]);
 
   // Close delete-series modal with Escape key
   useEffect(() => {
@@ -130,6 +128,9 @@ export default function App() {
     return () => window.removeEventListener("keydown", handleShortcuts);
   }, []);
 
+  // Clear any pending toast timer when the app unmounts.
+  useEffect(() => () => clearTimeout(toastTimerRef.current), []);
+
   const showToast = useCallback((message, options = {}) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToast({ message, ...options });
@@ -169,6 +170,9 @@ export default function App() {
     const sessionKey = `exam_notified_${getTodayStr()}`;
     try {
       if (sessionStorage.getItem(sessionKey)) return;
+      // Mark first: this effect re-runs on every task change, and without the mark a
+      // student who ignores or denies the prompt would be asked again and again.
+      sessionStorage.setItem(sessionKey, "1");
     } catch {
       return;
     }
@@ -179,11 +183,6 @@ export default function App() {
       new Notification("🚨 Nhắc lịch thi khẩn cấp!", {
         body: `${first.title} (${whenText} · ${first.startTime})`,
       });
-      try {
-        sessionStorage.setItem(sessionKey, "1");
-      } catch {
-        // Ignore sessionStorage restriction
-      }
     };
 
     if (Notification.permission === "granted") {
@@ -243,20 +242,19 @@ export default function App() {
       const isSeriesScope = target.seriesId && (scope === "future" || scope === "all");
       const { date: editedDate, ...sharedFields } = updatedFields;
 
-      let updatedCount = 0;
+      const inScope = (t) =>
+        isSeriesScope &&
+        t.seriesId === target.seriesId &&
+        (scope === "all" || t.date >= target.date);
+
+      // Count from the current snapshot: a state updater runs later, during render,
+      // so counting inside it made the toast read "0 sessions".
+      const updatedCount = tasks.filter((t) => t.id === id || inScope(t)).length;
+
       setTasks((prev) =>
         prev.map((t) => {
-          if (t.id === id) {
-            updatedCount += 1;
-            return { ...t, ...sharedFields, date: editedDate || t.date };
-          }
-          if (isSeriesScope && t.seriesId === target.seriesId) {
-            if (scope === "all" || t.date >= target.date) {
-              updatedCount += 1;
-              return { ...t, ...sharedFields };
-            }
-          }
-          return t;
+          if (t.id === id) return { ...t, ...sharedFields, date: editedDate || t.date };
+          return inScope(t) ? { ...t, ...sharedFields } : t;
         })
       );
 
@@ -350,6 +348,12 @@ export default function App() {
     if (removed.length === 0) return;
     executeDeleteTasks(removed, `Đã dọn ${removed.length} việc đã hoàn thành.`);
   }, [tasks, executeDeleteTasks]);
+
+  const handleToggleReadableFont = useCallback(() => setReadableFont((prev) => !prev), []);
+  const handleToggleFocus = useCallback(() => setIsFocusOpen((prev) => !prev), []);
+  const handleClearFocusedTask = useCallback(() => setFocusedTask(null), []);
+  const handleEditTask = useCallback((task) => setEditingTask(task), []);
+  const handleCancelEdit = useCallback(() => setEditingTask(null), []);
 
   const handleStartFocusTask = useCallback((task) => {
     setFocusedTask(task);
@@ -447,7 +451,7 @@ export default function App() {
         viewMode={viewMode}
         onChangeViewMode={setViewMode}
         readableFont={readableFont}
-        onToggleReadableFont={() => setReadableFont((prev) => !prev)}
+        onToggleReadableFont={handleToggleReadableFont}
         fontSize={fontSize}
         onChangeFontSize={setFontSize}
         onExportJSON={handleExportJSON}
@@ -559,7 +563,7 @@ export default function App() {
             selectedDate={selectedDate}
             onSelectDate={setSelectedDate}
             tasks={tasks}
-            />
+          />
 
           <aside className="card">
             <TaskForm
@@ -569,13 +573,13 @@ export default function App() {
               onAddTasks={handleAddTasks}
               editingTask={editingTask}
               onUpdateTask={handleUpdateTask}
-              onCancelEdit={() => setEditingTask(null)}
-                            />
+              onCancelEdit={handleCancelEdit}
+            />
             <TaskList
               tasks={tasksForSelectedDate}
               onToggleTask={handleToggleTask}
               onDeleteTask={handleDeleteTask}
-              onEditTask={(task) => setEditingTask(task)}
+              onEditTask={handleEditTask}
               onStartFocusTask={handleStartFocusTask}
             />
           </aside>
@@ -634,10 +638,10 @@ export default function App() {
 
       <FocusMode
         isOpen={isFocusOpen}
-        onToggle={() => setIsFocusOpen((prev) => !prev)}
+        onToggle={handleToggleFocus}
         tasks={tasks}
         focusedTask={focusedTask}
-        onClearFocusedTask={() => setFocusedTask(null)}
+        onClearFocusedTask={handleClearFocusedTask}
         theme={theme}
       />
 

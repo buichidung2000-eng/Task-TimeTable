@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { STORAGE_KEYS, readStorage, writeStorage } from "../utils/dateUtils";
 
 const getWeatherMeta = (code) => {
@@ -70,8 +70,19 @@ export default function WeatherWidget() {
   const [activeTab, setActiveTab] = useState("hourly");
   const widgetRef = useRef(null);
   const requestIdRef = useRef(0);
+  const abortRef = useRef(null);
 
-  const loadForecastByCoords = useCallback(async (lat, lon, displayName, reqId) => {
+  // Start a new request: cancel the previous network call and hand back a fresh id + signal.
+  const beginRequest = useCallback(() => {
+    abortRef.current?.abort();
+    abortRef.current = new AbortController();
+    return { reqId: ++requestIdRef.current, signal: abortRef.current.signal };
+  }, []);
+
+  // Cancel any in-flight request when the widget unmounts.
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  const loadForecastByCoords = useCallback(async (lat, lon, displayName, reqId, signal) => {
     const forecastUrl =
       `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
       `&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m` +
@@ -79,7 +90,7 @@ export default function WeatherWidget() {
       `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max` +
       `&timezone=auto&forecast_days=7`;
 
-    const res = await fetch(forecastUrl);
+    const res = await fetch(forecastUrl, { signal });
     if (!res.ok) throw new Error("Forecast API failed");
     const data = await res.json();
 
@@ -137,7 +148,7 @@ export default function WeatherWidget() {
     async (targetCity) => {
       const cleaned = targetCity.trim();
       if (!cleaned) return;
-      const reqId = ++requestIdRef.current;
+      const { reqId, signal } = beginRequest();
       setLoading(true);
       setErrorMsg("");
 
@@ -145,7 +156,8 @@ export default function WeatherWidget() {
         const geoRes = await fetch(
           `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
             cleaned
-          )}&count=1&language=vi&format=json`
+          )}&count=1&language=vi&format=json`,
+          { signal }
         );
         if (!geoRes.ok) throw new Error("Geocoding failed");
         const geoData = await geoRes.json();
@@ -160,7 +172,7 @@ export default function WeatherWidget() {
 
         const { latitude, longitude, name, country } = geoData.results[0];
         const label = country ? `${name}, ${country}` : name;
-        await loadForecastByCoords(latitude, longitude, label, reqId);
+        await loadForecastByCoords(latitude, longitude, label, reqId, signal);
 
         if (reqId !== requestIdRef.current) return;
         setCity(name);
@@ -174,7 +186,7 @@ export default function WeatherWidget() {
         if (reqId === requestIdRef.current) setLoading(false);
       }
     },
-    [loadForecastByCoords]
+    [loadForecastByCoords, beginRequest]
   );
 
   useEffect(() => {
@@ -210,7 +222,7 @@ export default function WeatherWidget() {
       setErrorMsg("Trình duyệt không hỗ trợ định vị GPS.");
       return;
     }
-    const reqId = ++requestIdRef.current;
+    const { reqId, signal } = beginRequest();
     setLoading(true);
     setErrorMsg("");
     navigator.geolocation.getCurrentPosition(
@@ -220,7 +232,8 @@ export default function WeatherWidget() {
             pos.coords.latitude,
             pos.coords.longitude,
             "Vị trí hiện tại",
-            reqId
+            reqId,
+            signal
           );
           if (reqId === requestIdRef.current) setSearchInput("Vị trí hiện tại");
         } catch {
@@ -243,10 +256,10 @@ export default function WeatherWidget() {
 
   const handleRefresh = () => {
     if (weather) {
-      const reqId = ++requestIdRef.current;
+      const { reqId, signal } = beginRequest();
       setLoading(true);
       setErrorMsg("");
-      loadForecastByCoords(weather.lat, weather.lon, weather.name, reqId)
+      loadForecastByCoords(weather.lat, weather.lon, weather.name, reqId, signal)
         .catch(() => {
           if (reqId === requestIdRef.current) setErrorMsg("Không thể làm mới dữ liệu.");
         })
@@ -265,11 +278,14 @@ export default function WeatherWidget() {
   };
 
   const currentMeta = weather ? getWeatherMeta(weather.current.code) : null;
-  const tip = getSmartTip(weather);
+  const tip = useMemo(() => getSmartTip(weather), [weather]);
 
-  const weekMin = weather ? Math.min(...weather.daily.map((d) => d.minC)) : 0;
-  const weekMax = weather ? Math.max(...weather.daily.map((d) => d.maxC)) : 1;
-  const weekSpan = Math.max(1, weekMax - weekMin);
+  const { weekMin, weekSpan } = useMemo(() => {
+    if (!weather) return { weekMin: 0, weekSpan: 1 };
+    const min = Math.min(...weather.daily.map((d) => d.minC));
+    const max = Math.max(...weather.daily.map((d) => d.maxC));
+    return { weekMin: min, weekSpan: Math.max(1, max - min) };
+  }, [weather]);
 
   return (
     <div className="weather-wrapper" ref={widgetRef}>

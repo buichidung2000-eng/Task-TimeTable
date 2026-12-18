@@ -1,5 +1,6 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
 import RecurrenceFields from "./RecurrenceFields";
+import TimetableGrid from "./TimetableGrid";
 import {
   PERIODS,
   WEEKDAY_NAMES,
@@ -12,7 +13,6 @@ import {
   toShortDM,
   toFullDMY,
   toMinutes,
-  getCategoryClass,
   buildDayGridCells,
   findConflictingTasks,
   findSeriesConflicts,
@@ -57,14 +57,14 @@ export default function WeeklyTimetable({
   const [repeatUntil, setRepeatUntil] = useState(() => addDaysYMD(todayStr, 14 * 7));
   const [repeatDays, setRepeatDays] = useState(() => [getMondayIndex(todayStr)]);
 
-  // Sync displayed week whenever selectedDate jumps externally (e.g., clicking Urgent Exam chip)
-  useEffect(() => {
-    const targetMonday = toLocalYMD(getMondayOfWeek(selectedDate));
-    setWeekStart((prev) => {
-      if (toLocalYMD(prev) === targetMonday) return prev;
-      return getMondayOfWeek(selectedDate);
-    });
-  }, [selectedDate]);
+  // Jump the displayed week when selectedDate changes externally (e.g. an Urgent Exam chip).
+  // Done during render (not in an effect) so the grid never paints the stale week first.
+  const [syncedDate, setSyncedDate] = useState(selectedDate);
+  if (syncedDate !== selectedDate) {
+    setSyncedDate(selectedDate);
+    const targetMonday = getMondayOfWeek(selectedDate);
+    if (toLocalYMD(targetMonday) !== toLocalYMD(weekStart)) setWeekStart(targetMonday);
+  }
 
   // Close modal with Escape key
   useEffect(() => {
@@ -93,14 +93,23 @@ export default function WeeklyTimetable({
   const isCurrentWeekVisible = weekDays.some((d) => d.ymd === todayStr);
   const activePeriodNum = isCurrentWeekVisible ? getCurrentPeriodNum(nowDate) : null;
 
+  // Group tasks by date once (O(n)) instead of filtering the full list for each of the 7 days.
+  const tasksByDate = useMemo(() => {
+    const groups = new Map();
+    tasks.forEach((t) => {
+      if (!groups.has(t.date)) groups.set(t.date, []);
+      groups.get(t.date).push(t);
+    });
+    return groups;
+  }, [tasks]);
+
   const dayGridMap = useMemo(() => {
     const map = {};
     weekDays.forEach((day) => {
-      const dayTasks = tasks.filter((t) => t.date === day.ymd);
-      map[day.ymd] = buildDayGridCells(dayTasks);
+      map[day.ymd] = buildDayGridCells(tasksByDate.get(day.ymd) || []);
     });
     return map;
-  }, [weekDays, tasks]);
+  }, [weekDays, tasksByDate]);
 
   const editingSeriesCount = useMemo(() => {
     if (!editingSeriesId) return 0;
@@ -171,31 +180,34 @@ export default function WeeklyTimetable({
     });
   };
 
-  const openAddModal = (dayObj, periodObj) => {
-    onSelectDate(dayObj.ymd);
-    const defaultEnd = PERIODS.find((p) => p.num === Math.min(periodObj.num + 2, 10)) || periodObj;
-    setEditingTaskId(null);
-    setEditingSeriesId(null);
-    setEditScope("single");
-    setTitle("");
-    setDate(dayObj.ymd);
-    setStartTime(periodObj.start);
-    setEndTime(defaultEnd.end);
-    setCategory("Lịch học");
-    setNotifyDaysBefore(3);
-    setRepeatMode("none");
-    setRepeatEndType("count");
-    setRepeatCount(15);
-    setRepeatUntil(addDaysYMD(dayObj.ymd, 14 * 7));
-    setRepeatDays([getMondayIndex(dayObj.ymd)]);
-    setFormError("");
-    setModalSlot({
-      heading: "➕ Thêm lịch học / công việc",
-      subtitle: `${dayObj.label} (${dayObj.fullDate}) · Bắt đầu Tiết ${periodObj.num}`,
-    });
-  };
+  const openAddModal = useCallback(
+    (dayObj, periodObj) => {
+      onSelectDate(dayObj.ymd);
+      const defaultEnd = PERIODS.find((p) => p.num === Math.min(periodObj.num + 2, 10)) || periodObj;
+      setEditingTaskId(null);
+      setEditingSeriesId(null);
+      setEditScope("single");
+      setTitle("");
+      setDate(dayObj.ymd);
+      setStartTime(periodObj.start);
+      setEndTime(defaultEnd.end);
+      setCategory("Lịch học");
+      setNotifyDaysBefore(3);
+      setRepeatMode("none");
+      setRepeatEndType("count");
+      setRepeatCount(15);
+      setRepeatUntil(addDaysYMD(dayObj.ymd, 14 * 7));
+      setRepeatDays([getMondayIndex(dayObj.ymd)]);
+      setFormError("");
+      setModalSlot({
+        heading: "➕ Thêm lịch học / công việc",
+        subtitle: `${dayObj.label} (${dayObj.fullDate}) · Bắt đầu Tiết ${periodObj.num}`,
+      });
+    },
+    [onSelectDate]
+  );
 
-  const openEditModal = (task, dayObj) => {
+  const openEditModal = useCallback((task, dayObj) => {
     setEditingTaskId(task.id);
     setEditingSeriesId(task.seriesId || null);
     setEditScope("single");
@@ -214,7 +226,7 @@ export default function WeeklyTimetable({
         spanInfo ? ` · Tiết ${spanInfo.startIdx + 1}–${spanInfo.endIdx + 1}` : ""
       }`,
     });
-  };
+  }, []);
 
   const handleSaveModal = (e) => {
     e.preventDefault();
@@ -290,129 +302,19 @@ export default function WeeklyTimetable({
         </button>
       </div>
 
-      <div className="timetable-scroll">
-        <table className="timetable-table">
-          <thead>
-            <tr>
-              <th className="period-col-header">Tiết</th>
-              {weekDays.map((day) => {
-                const isToday = day.ymd === todayStr;
-                const isSelected = day.ymd === selectedDate;
-                return (
-                  <th
-                    key={day.ymd}
-                    onClick={() => onSelectDate(day.ymd)}
-                    className={`day-col-header ${isToday ? "today-col" : ""} ${
-                      isSelected ? "selected-col" : ""
-                    }`}
-                  >
-                    <div className="day-col-name">{day.label}</div>
-                    <div className="day-col-date">{day.fullDate}</div>
-                  </th>
-                );
-              })}
-            </tr>
-          </thead>
-
-          <tbody>
-            {PERIODS.map((period, pIdx) => {
-              const isLivePeriod = activePeriodNum === period.num;
-              return (
-                <tr key={period.num} className={isLivePeriod ? "live-period-row" : ""}>
-                  <td className={`period-cell ${isLivePeriod ? "live-period-cell" : ""}`}>
-                    <strong>Tiết {period.num}</strong>
-                    <span>{period.start}</span>
-                    {isLivePeriod && <em className="live-dot-badge">LIVE</em>}
-                  </td>
-
-                  {weekDays.map((day) => {
-                    const cellInfo = dayGridMap[day.ymd][pIdx];
-                    if (cellInfo.skip) return null;
-
-                    const isToday = day.ymd === todayStr;
-                    const hasBlock = cellInfo.tasks.length > 0;
-                    const hasOverlap = cellInfo.tasks.length > 1;
-
-                    return (
-                      <td
-                        key={`${day.ymd}-p${period.num}`}
-                        rowSpan={cellInfo.rowSpan}
-                        className={`slot-cell ${isToday ? "today-col" : ""} ${
-                          hasBlock ? "has-block" : ""
-                        }`}
-                        onClick={() => openAddModal(day, period)}
-                        title={`Click để thêm lịch vào ${day.label} - Tiết ${period.num} (${period.start})`}
-                      >
-                        <div className="slot-cell-inner">
-                          {hasOverlap && (
-                            <span className="slot-overlap-flag">
-                              ⚠️ {cellInfo.tasks.length} lịch trùng giờ
-                            </span>
-                          )}
-                          {cellInfo.tasks.map((task) => (
-                            <div
-                              key={task.id}
-                              className={`slot-event ${getCategoryClass(task)} ${
-                                task.completed ? "done" : ""
-                              }`}
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              <div className="slot-event-top">
-                                <input
-                                  type="checkbox"
-                                  checked={task.completed}
-                                  onChange={() => onToggleTask(task.id)}
-                                  aria-label={`Đánh dấu hoàn thành ${task.title}`}
-                                  title="Đánh dấu hoàn thành"
-                                />
-                                <span className="slot-event-title">{task.title}</span>
-                                <div className="slot-actions">
-                                  <button
-                                    type="button"
-                                    className="slot-action-btn"
-                                    onClick={() => onStartFocusTask(task)}
-                                    title="Học tập trung môn này (Focus Mode)"
-                                    aria-label="Học tập trung"
-                                  >
-                                    ▶
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="slot-action-btn"
-                                    onClick={() => openEditModal(task, day)}
-                                    title="Chỉnh sửa"
-                                    aria-label="Chỉnh sửa"
-                                  >
-                                    ✎
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="slot-del-btn"
-                                    onClick={() => onDeleteTask(task.id)}
-                                    title="Xóa"
-                                    aria-label="Xóa"
-                                  >
-                                    ×
-                                  </button>
-                                </div>
-                              </div>
-                              <small className="slot-event-time">
-                                🕒 {task.startTime} - {task.endTime}
-                                {task.seriesId ? " · 🔁" : ""}
-                              </small>
-                            </div>
-                          ))}
-                          <span className="slot-add-hint">+ Thêm</span>
-                        </div>
-                      </td>
-                    );
-                  })}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <TimetableGrid
+        weekDays={weekDays}
+        dayGridMap={dayGridMap}
+        todayStr={todayStr}
+        selectedDate={selectedDate}
+        activePeriodNum={activePeriodNum}
+        onSelectDate={onSelectDate}
+        onOpenAddModal={openAddModal}
+        onOpenEditModal={openEditModal}
+        onToggleTask={onToggleTask}
+        onDeleteTask={onDeleteTask}
+        onStartFocusTask={onStartFocusTask}
+      />
 
       {modalSlot && (
         <div className="modal-backdrop" onClick={() => setModalSlot(null)}>

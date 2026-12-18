@@ -15,6 +15,7 @@
   --warning: #f59e0b;
   --font-active: system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-heading: var(--font-active);
+  color-scheme: light;
 }
 
 [data-theme="dark"] {
@@ -28,6 +29,7 @@
   --danger: #f87171;
   --success: #34d399;
   --warning: #fbbf24;
+  color-scheme: dark;
 }
 
 [data-theme="ocean"] {
@@ -74,6 +76,7 @@
   --warning: #d97706;
   --pixel-shadow: #1f1b38;
   --font-heading: "Press Start 2P", "VT323", "JetBrains Mono", "Be Vietnam Pro", monospace;
+  color-scheme: light;
 }
 
 /* High-Contrast Theme (WCAG AAA 7:1+ contrast ratios) */
@@ -88,6 +91,7 @@
   --danger: #ff6b6b;
   --success: #00ff66;
   --warning: #ffff00;
+  color-scheme: dark;
 }
 
 /* =========================================================
@@ -294,6 +298,7 @@ body {
 
 .next-class-actions {
   display: flex;
+  align-items: center;
   gap: 6px;
 }
 
@@ -1556,13 +1561,19 @@ input[type="search"] {
   transform: translateY(100%);
   opacity: 0;
   pointer-events: none;
-  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
+  visibility: hidden;
+  /* visibility flips only after the slide-out finishes, so closing still animates */
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease,
+    visibility 0s linear 0.55s;
 }
 
 .focus-overlay.active {
   transform: translateY(0);
   opacity: 1;
   pointer-events: auto;
+  visibility: visible;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease,
+    visibility 0s;
 }
 
 .focus-bg-slide {
@@ -1775,49 +1786,10 @@ input[type="search"] {
   background-size: 16px 16px;
 }
 
-[data-theme="pixel"] .header,
-[data-theme="pixel"] .card,
-[data-theme="pixel"] .modal-box,
-[data-theme="pixel"] .settings-popover,
-[data-theme="pixel"] .weather-popover,
-[data-theme="pixel"] .urgent-exam-banner,
-[data-theme="pixel"] .next-class-strip,
-[data-theme="pixel"] .toast-banner,
-[data-theme="pixel"] .focus-center-card,
-[data-theme="pixel"] .view-switcher,
-[data-theme="pixel"] .weather-pill,
-[data-theme="pixel"] .day-cell,
-[data-theme="pixel"] .task-item,
-[data-theme="pixel"] .slot-event,
-[data-theme="pixel"] .badge,
-[data-theme="pixel"] .dot-indicator,
-[data-theme="pixel"] .next-class-pill,
-[data-theme="pixel"] .urgent-exam-chip,
-[data-theme="pixel"] .exam-chip-time,
-[data-theme="pixel"] .day-progress-track,
-[data-theme="pixel"] .day-progress-fill,
-[data-theme="pixel"] .weather-metric-box,
-[data-theme="pixel"] .weather-tip-banner,
-[data-theme="pixel"] .weather-tabs,
-[data-theme="pixel"] .weather-tab-btn,
-[data-theme="pixel"] .weather-hour-card,
-[data-theme="pixel"] .weather-temp-track,
-[data-theme="pixel"] .weather-temp-fill,
-[data-theme="pixel"] .settings-action-item,
-[data-theme="pixel"] .settings-a11y-row,
-[data-theme="pixel"] .settings-theme-option,
-[data-theme="pixel"] .a11y-btn,
-[data-theme="pixel"] .focus-badge,
-[data-theme="pixel"] .focus-session-chip,
-[data-theme="pixel"] .focus-step-btn,
-[data-theme="pixel"] .focus-preset-chip,
-[data-theme="pixel"] .focus-minute-input,
-[data-theme="pixel"] .focus-ctrl-btn,
-[data-theme="pixel"] .focus-fab-btn,
-[data-theme="pixel"] input,
-[data-theme="pixel"] select,
-[data-theme="pixel"] button,
-[data-theme="pixel"] textarea {
+/* Square corners everywhere in the Pixel theme (one rule instead of a per-class list). */
+[data-theme="pixel"] *,
+[data-theme="pixel"] *::before,
+[data-theme="pixel"] *::after {
   border-radius: 0 !important;
 }
 
@@ -1841,6 +1813,13 @@ input[type="search"] {
 [data-theme="pixel"] button:not(.slot-action-btn):not(.slot-del-btn):not(.toast-close-btn):not(.btn-this-week):active {
   transform: translate(2px, 2px);
   box-shadow: 1px 1px 0 var(--pixel-shadow);
+}
+
+/* The default badge uses --border as its fill, which is near-black here and hid its label. */
+[data-theme="pixel"] .badge {
+  background: #ffe9a8;
+  color: var(--text-main);
+  border: 2px solid var(--border);
 }
 
 [data-theme="pixel"] .slot-event {
@@ -1963,10 +1942,6 @@ input[type="search"] {
 /* =========================================================
    13. NOTICE CLOSE (×) & SEMESTER RECURRING CONTROLS
    ========================================================= */
-.next-class-actions {
-  align-items: center;
-}
-
 .next-class-close-btn {
   display: inline-flex;
   align-items: center;
@@ -2178,17 +2153,6 @@ input[type="search"] {
   color: #ffffff;
 }
 
-/* Pixel theme compatibility */
-[data-theme="pixel"] .next-class-close-btn,
-[data-theme="pixel"] .recurrence-box,
-[data-theme="pixel"] .scope-selector-box,
-[data-theme="pixel"] .recurrence-day-chip,
-[data-theme="pixel"] .recurrence-preset-btn,
-[data-theme="pixel"] .recurrence-preview,
-[data-theme="pixel"] .scope-pill-btn,
-[data-theme="pixel"] .delete-scope-btn {
-  border-radius: 0 !important;
-}
 
 /* High-contrast AAA compatibility */
 [data-theme="high-contrast"] .recurrence-day-chip.active,
@@ -2209,7 +2173,7 @@ input[type="search"] {
 }
 
 /* =========================================================
-   15. COLLAPSIBLE TASK FORM (MONTHLY VIEW)
+   14. COLLAPSIBLE TASK FORM (MONTHLY VIEW)
    ========================================================= */
 .task-form-section {
   margin-bottom: 16px;
@@ -2357,13 +2321,6 @@ input[type="search"] {
   }
 }
 
-/* Pixel theme compatibility */
-[data-theme="pixel"] .task-form-header,
-[data-theme="pixel"] .task-form-date-pill,
-[data-theme="pixel"] .task-form-draft-badge,
-[data-theme="pixel"] .task-form-cancel-chip {
-  border-radius: 0 !important;
-}
 
 /* High-contrast AAA compatibility */
 [data-theme="high-contrast"] .task-form-header {
@@ -2377,4 +2334,109 @@ input[type="search"] {
 [data-theme="high-contrast"] .task-form-date-pill {
   border-color: #ffffff;
   color: #ffffff;
+}
+
+/* =========================================================
+   15. VERCEL & MOBILE RESPONSIVE POLISH (FINAL)
+   ========================================================= */
+html,
+body {
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.timetable-scroll {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+@media (max-width: 768px) {
+  .app-container {
+    padding: 12px 12px calc(88px + env(safe-area-inset-bottom));
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+
+  .header {
+    padding: 14px 16px;
+    gap: 12px;
+  }
+
+  .header-brand h1 {
+    font-size: clamp(1.2rem, 5vw, 1.5rem);
+  }
+
+  .header-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .view-switcher {
+    flex: 1 1 100%;
+    order: 3;
+  }
+
+  .view-switcher .filter-btn {
+    flex: 1;
+    text-align: center;
+    min-height: 38px;
+  }
+
+  input:not([type="checkbox"]),
+  select,
+  textarea {
+    font-size: 16px;
+    min-height: 40px;
+  }
+
+  .card,
+  .weekly-card {
+    padding: 14px;
+  }
+
+  .task-item {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .task-item-actions {
+    justify-content: flex-end;
+    border-top: 1px solid var(--border);
+    padding-top: 8px;
+  }
+
+  .focus-launcher {
+    bottom: max(14px, env(safe-area-inset-bottom));
+    left: max(14px, env(safe-area-inset-left));
+  }
+
+  .focus-timer-display {
+    font-size: clamp(2.6rem, 13vw, 4.2rem);
+  }
+}
+
+/* =========================================================
+   16. REDUCED MOTION & PAINT PERFORMANCE
+   ========================================================= */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .focus-bg-slide {
+    transform: none;
+  }
 }

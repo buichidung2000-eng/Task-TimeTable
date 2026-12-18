@@ -1,49 +1,8 @@
-import { useState, useRef, useEffect } from "react";
+import { memo, useState, useRef, useEffect } from "react";
 import WeatherWidget from "./WeatherWidget";
+import { THEMES, FONT_OPTIONS, FONT_SIZES } from "../utils/preferences";
 
-const THEMES = [
-  { id: "light", label: "Sáng (Light)", color: "#2563eb" },
-  { id: "dark", label: "Tối (Dark)", color: "#0f172a" },
-  { id: "ocean", label: "Biển xanh (Ocean)", color: "#0891b2" },
-  { id: "forest", label: "Rừng cây (Forest)", color: "#16a34a" },
-  { id: "sunset", label: "Hoàng hôn (Sunset)", color: "#ea580c" },
-  {
-    id: "pixel",
-    label: "Pixel (Retro 8-Bit)",
-    color: "#3b5bdb",
-    ring: "#f59e0b",
-    isPixel: true,
-  },
-  {
-    id: "high-contrast",
-    label: "Tương phản cao (AAA)",
-    color: "#000000",
-    ring: "#ffff00",
-  },
-];
-
-const FONT_OPTIONS = [
-  { id: "system", label: "Mặc định hệ thống" },
-  { id: "be-vietnam", label: "Be Vietnam Pro (Chuẩn tiếng Việt)" },
-  { id: "inter", label: "Inter (Hiện đại, sắc nét)" },
-  { id: "poppins", label: "Poppins (Hình học, nổi bật)" },
-  { id: "roboto", label: "Roboto (Google phổ biến)" },
-  { id: "montserrat", label: "Montserrat (Mạnh mẽ)" },
-  { id: "nunito", label: "Nunito (Bo tròn, thân thiện)" },
-  { id: "jakarta", label: "Plus Jakarta Sans (Trẻ trung)" },
-  { id: "lexend", label: "Lexend (Hỗ trợ đọc nhanh)" },
-  { id: "merriweather", label: "Merriweather (Serif cổ điển)" },
-  { id: "jetbrains", label: "JetBrains Mono (Code / Mono)" },
-  { id: "pixel", label: "Retro Pixel (VT323 / 8-Bit)" },
-];
-
-const FONT_SIZES = [
-  { id: "normal", label: "A", title: "Cỡ chữ chuẩn (100%)" },
-  { id: "large", label: "A+", title: "Cỡ chữ lớn (112%)" },
-  { id: "xlarge", label: "A++", title: "Cỡ chữ rất lớn (125%)" },
-];
-
-export default function Header({
+function Header({
   theme,
   onSelectTheme,
   fontFamily,
@@ -134,14 +93,14 @@ export default function Header({
             type="button"
             className={`btn-outline settings-trigger-btn ${isSettingsOpen ? "active" : ""}`}
             aria-expanded={isSettingsOpen}
-            aria-haspopup="true"
+            aria-haspopup="dialog"
             onClick={() => setIsSettingsOpen((prev) => !prev)}
           >
             ⚙️ Cài đặt
           </button>
 
           {isSettingsOpen && (
-            <div className="settings-popover" role="menu">
+            <div className="settings-popover" role="dialog" aria-label="Cài đặt giao diện và dữ liệu">
               {/* 1. Typography: Font Picker + Readable + Size */}
               <div className="settings-section">
                 <div className="settings-label">Phông chữ &amp; Trợ năng</div>
@@ -310,3 +269,5 @@ export default function Header({
     </header>
   );
 }
+
+export default memo(Header);

@@ -1,23 +1,23 @@
-import { useState, useEffect, useMemo } from "react";
+import { memo, useState, useMemo } from "react";
 import { getTodayStr, parseLocalDate, isUrgentExamTask } from "../utils/dateUtils";
 
-export default function CalendarGrid({ selectedDate, onSelectDate, tasks }) {
+function CalendarGrid({ selectedDate, onSelectDate, tasks }) {
   const todayStr = getTodayStr();
   const [currentMonth, setCurrentMonth] = useState(() => {
     const base = parseLocalDate(selectedDate);
     return new Date(base.getFullYear(), base.getMonth(), 1);
   });
 
-  // Auto-navigate month when selectedDate jumps externally
-  useEffect(() => {
+  // Auto-navigate the month when selectedDate jumps externally (e.g. an exam chip).
+  // Adjusting state during render avoids the extra paint an effect would cause.
+  const [syncedDate, setSyncedDate] = useState(selectedDate);
+  if (syncedDate !== selectedDate) {
+    setSyncedDate(selectedDate);
     const base = parseLocalDate(selectedDate);
-    setCurrentMonth((prev) => {
-      if (prev.getFullYear() === base.getFullYear() && prev.getMonth() === base.getMonth()) {
-        return prev;
-      }
-      return new Date(base.getFullYear(), base.getMonth(), 1);
-    });
-  }, [selectedDate]);
+    if (base.getFullYear() !== currentMonth.getFullYear() || base.getMonth() !== currentMonth.getMonth()) {
+      setCurrentMonth(new Date(base.getFullYear(), base.getMonth(), 1));
+    }
+  }
 
   const year = currentMonth.getFullYear();
   const month = currentMonth.getMonth();
@@ -118,3 +118,5 @@ export default function CalendarGrid({ selectedDate, onSelectDate, tasks }) {
     </section>
   );
 }
+
+export default memo(CalendarGrid);
