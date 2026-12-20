@@ -61,10 +61,10 @@ function Header({
       <div className="header-brand">
         <h1>
           {theme === "pixel" && <span className="pixel-spark">👾 </span>}
-          Timetable &amp; Task Manager
+          StudySlot
         </h1>
         <small className="header-subtitle">
-          CSBU103 · Lịch học thông minh, Dự báo thời tiết &amp; Focus Mode
+          CSBU103
         </small>
       </div>
 
